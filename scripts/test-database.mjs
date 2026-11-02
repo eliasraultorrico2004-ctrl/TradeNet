@@ -67,6 +67,62 @@ try {
       5,
     );
   });
+  await pass(
+    "perfil editable solo por su dueño confirmado y columnas privadas ausentes",
+    async () => {
+      const change =
+        "update public.profiles set display_name=$1 where id=$2 returning id,display_name";
+      assert.equal(
+        (await as("authenticated", seller, change, ["Nombre propio", seller]))
+          .rows[0].display_name,
+        "Nombre propio",
+      );
+      assert.equal(
+        (await as("authenticated", stranger, change, ["Nombre ajeno", seller]))
+          .rows.length,
+        0,
+      );
+      assert.equal(
+        (
+          await as("authenticated", unconfirmed, change, [
+            "Sin confirmar",
+            unconfirmed,
+          ])
+        ).rows.length,
+        0,
+      );
+      await denied("anon", null, change, ["Anónimo", seller], "42501");
+      await denied(
+        "authenticated",
+        seller,
+        "update public.profiles set id=$1 where id=$2",
+        [stranger, seller],
+        "42501",
+      );
+      await denied(
+        "authenticated",
+        seller,
+        "update public.profiles set created_at=now() where id=$1",
+        [seller],
+        "42501",
+      );
+      await denied("authenticated", seller, change, [" ", seller], "23514");
+      await denied(
+        "authenticated",
+        seller,
+        "update public.profiles set avatar_path=$1 where id=$2",
+        [`${seller}/${uid(98)}.png`, seller],
+        "23514",
+      );
+      const columns = (
+        await db.query(
+          "select column_name from information_schema.columns where table_schema='public' and table_name='profiles'",
+        )
+      ).rows.map((row) => row.column_name);
+      assert.equal(columns.includes("email"), false);
+      assert.equal(columns.includes("role"), false);
+    },
+  );
   await pass("RLS activado en todas las tablas del marketplace", async () => {
     const tables = await db.query(
       "select relname,relrowsecurity from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r'",

@@ -1,8 +1,14 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
-import { usePreview } from "../app/usePreview";
-import { safeDestination } from "../lib/catalog";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
+import { useAuth } from "../app/useAuth";
+import { getSupabase } from "../lib/supabase/client";
+import { createAccountService } from "../lib/supabase/accounts";
+import {
+  authErrorMessage,
+  safeDestination,
+  validateName,
+} from "../lib/supabase/auth-helpers";
 import { Icon } from "../components/Icon";
 import { Notice } from "../components/Ui";
 
@@ -29,51 +35,110 @@ const copy = {
     button: "Actualizar contraseña",
   },
 };
+
 export function AuthPage({ kind }: { kind: AuthKind }) {
+  const auth = useAuth();
   const [visible, setVisible] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const { setAccountOpen } = usePreview();
   const text = copy[kind];
   const next = safeDestination(params.get("continuar"));
-  const suffix = params.has("continuar")
-    ? `?continuar=${encodeURIComponent(next)}`
-    : "";
-  function submit(event: FormEvent<HTMLFormElement>) {
+  const suffix = `?continuar=${encodeURIComponent(next)}`;
+  const isPassword = kind === "password";
+  const sessionReady = auth.status === "ready";
+  const passwordAllowed = !!auth.session && sessionReady && !auth.callbackError;
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const fields = new FormData(event.currentTarget);
+    if (busy || !auth.configured || !sessionReady) return;
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    const resend =
+      (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") ===
+      "resend";
+    const emailInput = form.elements.namedItem(
+      "email",
+    ) as HTMLInputElement | null;
+    if (resend && !emailInput?.reportValidity()) return;
+    const password = String(fields.get("password") ?? "");
     if (
-      (kind === "register" || kind === "password") &&
-      fields.get("password") !== fields.get("confirm")
+      !resend &&
+      (kind === "register" || isPassword) &&
+      password !== fields.get("confirm")
     ) {
       setError(true);
       setNotice("Las contraseñas no coinciden. Revisa ambos campos.");
       return;
     }
-    if (kind === "register" && String(fields.get("name")).trim().length < 2) {
-      setError(true);
-      setNotice(
-        "El nombre debe tener al menos 2 caracteres, sin contar los espacios externos.",
-      );
-      return;
+    if (!resend && kind === "register") {
+      try {
+        validateName(String(fields.get("name") ?? ""));
+      } catch (cause) {
+        setError(true);
+        setNotice((cause as Error).message);
+        return;
+      }
     }
+    if (isPassword && !passwordAllowed) return;
+    setBusy(true);
+    setNotice("");
     setError(false);
-    setNotice(
-      kind === "recover"
-        ? "Solicitud de ejemplo validada. No se envió ningún correo; la recuperación real estará disponible al conectar las cuentas."
-        : kind === "password"
-          ? "Contraseña de ejemplo validada. No se modificó ninguna cuenta."
-          : kind === "register"
-            ? "Formulario validado. No se creó una cuenta ni se envió un correo. Puedes recorrer el diseño con la cuenta de ejemplo."
-            : "Formulario validado. Esta vista no comprueba credenciales ni inicia una sesión real. Usa la cuenta de ejemplo para recorrer tu espacio.",
-    );
-    for (const name of ["password", "confirm"]) {
-      const input = event.currentTarget.elements.namedItem(name);
-      if (input instanceof HTMLInputElement) input.value = "";
+    try {
+      const accounts = createAccountService(getSupabase());
+      const email = String(fields.get("email") ?? "");
+      if (resend) {
+        await accounts.resendConfirmation(email, window.location.origin, next);
+        setNotice(
+          "Si tu cuenta necesita confirmación, recibirás un nuevo enlace. Revisa también la carpeta de correo no deseado.",
+        );
+      } else if (kind === "register") {
+        const data = await accounts.register(
+          email,
+          password,
+          String(fields.get("name")),
+          window.location.origin,
+          next,
+        );
+        if (data.session) navigate(next, { replace: true });
+        else {
+          setSent(true);
+          setNotice(
+            "Revisa tu correo para confirmar la cuenta. Si ya tienes una, puedes ingresar o recuperar tu acceso.",
+          );
+        }
+      } else if (kind === "login") {
+        await accounts.login(email, password);
+        auth.clearCallbackError();
+        navigate(next, { replace: true });
+      } else if (kind === "recover") {
+        await accounts.recover(email, window.location.origin);
+        setSent(true);
+        setNotice(
+          "Si existe una cuenta con ese correo, recibirás un enlace para elegir una nueva contraseña. Revisa también el correo no deseado.",
+        );
+      } else {
+        await accounts.updatePassword(password);
+        auth.finishRecovery();
+        setSent(true);
+        setNotice("Contraseña actualizada. Ya puedes volver a tu perfil.");
+      }
+      if (!resend)
+        for (const name of ["password", "confirm"]) {
+          const input = form.elements.namedItem(name);
+          if (input instanceof HTMLInputElement) input.value = "";
+        }
+    } catch (cause) {
+      setError(true);
+      setNotice(authErrorMessage(cause));
+    } finally {
+      setBusy(false);
     }
   }
+
   return (
     <div className="container auth-layout">
       <aside className="auth-story">
@@ -100,98 +165,173 @@ export function AuthPage({ kind }: { kind: AuthKind }) {
         </p>
       </aside>
       <section className="auth-panel">
-        <p className="eyebrow">BIENVENIDO A TRADENET</p>
+        <p className="eyebrow">TU CUENTA TRADENET</p>
         <h1>{text.title}</h1>
         <p className="page-description">{text.intro}</p>
-        <p className="demo-form-note">
-          Vista previa del formulario. Usa datos ficticios; todavía no se crean
-          cuentas ni se envían correos.
-        </p>
-        <form className="stack-form" onSubmit={submit}>
-          {kind === "register" && (
-            <div className="field">
-              <label htmlFor="auth-name">Nombre visible</label>
-              <input
-                id="auth-name"
-                name="name"
-                required
-                minLength={2}
-                maxLength={60}
-                autoComplete="off"
-                placeholder="Cómo te verá la comunidad"
-              />
-            </div>
-          )}
-          {kind !== "password" && (
-            <div className="field">
-              <label htmlFor="auth-email">Correo electrónico</label>
-              <input
-                id="auth-email"
-                name="email"
-                type="email"
-                required
-                maxLength={254}
-                autoComplete="off"
-                placeholder="ejemplo@example.com"
-              />
-            </div>
-          )}
-          {kind !== "recover" && (
-            <>
-              <div className="field">
-                <label htmlFor="auth-password">
-                  {kind === "password" ? "Nueva contraseña" : "Contraseña"}
-                </label>
-                <div className="password-field">
-                  <input
-                    id="auth-password"
-                    name="password"
-                    type={visible ? "text" : "password"}
-                    required
-                    minLength={8}
-                    maxLength={128}
-                    autoComplete="off"
-                    aria-describedby="password-hint"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setVisible(!visible)}
-                    aria-pressed={visible}
-                  >
-                    {visible ? "Ocultar" : "Mostrar"}
-                  </button>
-                </div>
-                <small id="password-hint">
-                  Usa al menos 8 caracteres ficticios para probar el formulario.
-                </small>
-              </div>
-              {(kind === "register" || kind === "password") && (
+        {!auth.configured && <Notice error>{auth.error}</Notice>}
+        {auth.status === "loading" && <Notice>Comprobando tu sesión…</Notice>}
+        {auth.configured && auth.status === "error" && (
+          <Notice error>
+            {auth.error}{" "}
+            <button
+              className="subtle-button"
+              onClick={() => window.location.reload()}
+            >
+              Volver a intentar
+            </button>
+          </Notice>
+        )}
+        {auth.callbackError && <Notice error>{auth.callbackError}</Notice>}
+        {isPassword && sessionReady && !passwordAllowed ? (
+          <Notice error>
+            Abre el enlace de recuperación que recibiste por correo. Si venció,{" "}
+            <Link to="/recuperar-acceso">solicita uno nuevo</Link>.
+          </Notice>
+        ) : null}
+        {!isPassword && auth.session && (
+          <Notice>
+            Ya tienes una sesión abierta.{" "}
+            <Link to="/mi-perfil">Ir a mi perfil</Link> o ciérrala desde el menú
+            para ingresar con otra cuenta.
+          </Notice>
+        )}
+        {(!isPassword || passwordAllowed) && !sent && (
+          <form className="stack-form" onSubmit={submit} aria-busy={busy}>
+            <fieldset
+              className="auth-fields"
+              disabled={
+                busy ||
+                !auth.configured ||
+                !sessionReady ||
+                (!isPassword && !!auth.session?.user.email_confirmed_at)
+              }
+            >
+              {kind === "register" && (
                 <div className="field">
-                  <label htmlFor="auth-confirm">Repetir contraseña</label>
+                  <label htmlFor="auth-name">Nombre visible</label>
                   <input
-                    id="auth-confirm"
-                    name="confirm"
-                    type={visible ? "text" : "password"}
+                    id="auth-name"
+                    name="name"
                     required
-                    minLength={8}
-                    maxLength={128}
-                    autoComplete="off"
+                    minLength={2}
+                    maxLength={60}
+                    autoComplete="nickname"
+                    placeholder="Cómo te verá la comunidad"
                   />
                 </div>
               )}
-            </>
-          )}
-          {kind === "login" && (
-            <Link className="text-link auth-recovery" to="/recuperar-acceso">
-              Olvidé mi contraseña
-            </Link>
-          )}
-          {notice && <Notice error={error}>{notice}</Notice>}
-          <button className="button button-dark full-width" type="submit">
-            {text.button}
-            <Icon name="arrow" size={18} />
-          </button>
-        </form>
+              {!isPassword && (
+                <div className="field">
+                  <label htmlFor="auth-email">Correo electrónico</label>
+                  <input
+                    id="auth-email"
+                    name="email"
+                    type="email"
+                    required
+                    maxLength={254}
+                    autoComplete="email"
+                    placeholder="ejemplo@correo.com"
+                  />
+                </div>
+              )}
+              {kind !== "recover" && (
+                <>
+                  <div className="field">
+                    <label htmlFor="auth-password">
+                      {isPassword ? "Nueva contraseña" : "Contraseña"}
+                    </label>
+                    <div className="password-field">
+                      <input
+                        id="auth-password"
+                        name="password"
+                        type={visible ? "text" : "password"}
+                        required
+                        minLength={kind === "login" ? 1 : 8}
+                        maxLength={128}
+                        autoComplete={
+                          kind === "login" ? "current-password" : "new-password"
+                        }
+                        aria-describedby={
+                          kind === "login" ? undefined : "password-hint"
+                        }
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setVisible(!visible)}
+                        aria-pressed={visible}
+                      >
+                        {visible ? "Ocultar" : "Mostrar"}
+                      </button>
+                    </div>
+                    {kind !== "login" && (
+                      <small id="password-hint">
+                        Usa al menos 8 caracteres. Combina letras, números y
+                        símbolos.
+                      </small>
+                    )}
+                  </div>
+                  {(kind === "register" || isPassword) && (
+                    <div className="field">
+                      <label htmlFor="auth-confirm">Repetir contraseña</label>
+                      <input
+                        id="auth-confirm"
+                        name="confirm"
+                        type={visible ? "text" : "password"}
+                        required
+                        minLength={8}
+                        maxLength={128}
+                        autoComplete="new-password"
+                      />
+                    </div>
+                  )}
+                </>
+              )}
+              {kind === "login" && (
+                <Link
+                  className="text-link auth-recovery"
+                  to="/recuperar-acceso"
+                >
+                  Olvidé mi contraseña
+                </Link>
+              )}
+              <button className="button button-dark full-width" type="submit">
+                {busy ? "Procesando…" : text.button}
+                <Icon name="arrow" size={18} />
+              </button>
+              {(kind === "login" || kind === "register") && (
+                <button
+                  className="subtle-button"
+                  name="action"
+                  value="resend"
+                  type="submit"
+                  formNoValidate
+                >
+                  Reenviar confirmación de correo
+                </button>
+              )}
+            </fieldset>
+          </form>
+        )}
+        {notice && <Notice error={error}>{notice}</Notice>}
+        {sent && (
+          <div className="auth-links">
+            {isPassword ? (
+              <Link className="button button-dark" to="/mi-perfil">
+                Ir a mi perfil
+              </Link>
+            ) : (
+              <button
+                className="subtle-button"
+                onClick={() => {
+                  setSent(false);
+                  setNotice("");
+                }}
+              >
+                Usar otro correo o volver a intentar
+              </button>
+            )}
+          </div>
+        )}
         <div className="auth-links">
           {kind === "login" ? (
             <p>
@@ -202,19 +342,36 @@ export function AuthPage({ kind }: { kind: AuthKind }) {
             <Link to={`/ingresar${suffix}`}>Volver a ingresar</Link>
           )}
         </div>
-        <div className="demo-entry">
-          <span>¿Quieres recorrer el diseño?</span>
-          <button
-            className="button button-outline full-width"
-            onClick={() => {
-              setAccountOpen(true);
-              navigate(next);
-            }}
-          >
-            Abrir cuenta de ejemplo
-          </button>
-        </div>
       </section>
+    </div>
+  );
+}
+
+export function ConfirmationPage() {
+  const auth = useAuth();
+  const [params] = useSearchParams();
+  if (
+    !auth.callbackError &&
+    auth.status === "ready" &&
+    auth.session?.user.email_confirmed_at
+  )
+    return <Navigate replace to={safeDestination(params.get("continuar"))} />;
+  return (
+    <div className="container inner-page">
+      <h1>Confirmación de correo</h1>
+      <Notice error={!!auth.callbackError || auth.status === "error"}>
+        {auth.callbackError ||
+          auth.error ||
+          (auth.status === "loading"
+            ? "Comprobando el enlace…"
+            : "Abre el enlace de confirmación enviado a tu correo. Si ya confirmaste tu cuenta, ingresa para continuar.")}
+      </Notice>
+      <Link
+        className="button button-dark"
+        to={`/ingresar?continuar=${encodeURIComponent(safeDestination(params.get("continuar")))}`}
+      >
+        Ingresar o reenviar confirmación
+      </Link>
     </div>
   );
 }

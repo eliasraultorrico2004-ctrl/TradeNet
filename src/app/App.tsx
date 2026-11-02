@@ -1,12 +1,14 @@
 import { useEffect } from "react";
 import { Route, Routes, useLocation, matchPath } from "react-router";
 import { PreviewProvider } from "./PreviewContext";
+import { AuthProvider } from "./AuthProvider";
+import { RequireAuth } from "../components/RequireAuth";
 import { Layout } from "../components/Layout";
 import { AccountLayout } from "../components/AccountLayout";
 import { HomePage } from "../pages/HomePage";
 import { ExplorePage } from "../pages/ExplorePage";
 import { ProductPage } from "../pages/ProductPage";
-import { AuthPage } from "../pages/AuthPage";
+import { AuthPage, ConfirmationPage } from "../pages/AuthPage";
 import { PublicProfilePage, MyProfilePage } from "../pages/ProfilePage";
 import { PublishPage } from "../pages/PublishPage";
 import { FavoritesPage, ListingsPage } from "../pages/AccountPages";
@@ -17,6 +19,11 @@ import { NotFoundPage } from "../pages/NotFoundPage";
 export function App() {
   const { pathname } = useLocation();
   const pages = [
+    {
+      path: "/confirmar-correo",
+      title: "Confirmar correo",
+      element: <ConfirmationPage />,
+    },
     { path: "/", title: "Compra y vende en Bolivia", element: <HomePage /> },
     { path: "/explorar", title: "Explorar", element: <ExplorePage /> },
     {
@@ -53,9 +60,11 @@ export function App() {
       path: "/mi-perfil",
       title: "Mi perfil",
       element: (
-        <AccountLayout>
-          <MyProfilePage />
-        </AccountLayout>
+        <RequireAuth>
+          <AccountLayout real>
+            <MyProfilePage />
+          </AccountLayout>
+        </RequireAuth>
       ),
     },
     {
@@ -117,15 +126,17 @@ export function App() {
     document.title = `${title} · TradeNet`;
   }, [title]);
   return (
-    <PreviewProvider>
-      <Routes>
-        <Route element={<Layout />}>
-          {pages.map((page) => (
-            <Route key={page.path} path={page.path} element={page.element} />
-          ))}
-          <Route path="*" element={<NotFoundPage />} />
-        </Route>
-      </Routes>
-    </PreviewProvider>
+    <AuthProvider>
+      <PreviewProvider>
+        <Routes>
+          <Route element={<Layout />}>
+            {pages.map((page) => (
+              <Route key={page.path} path={page.path} element={page.element} />
+            ))}
+            <Route path="*" element={<NotFoundPage />} />
+          </Route>
+        </Routes>
+      </PreviewProvider>
+    </AuthProvider>
   );
 }

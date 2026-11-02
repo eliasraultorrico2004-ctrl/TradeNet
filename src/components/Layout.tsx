@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Link,
   NavLink,
@@ -8,19 +8,32 @@ import {
 } from "react-router";
 import { Icon } from "./Icon";
 import { market } from "../config/market";
-import { usePreview } from "../app/usePreview";
+import { useAuth } from "../app/useAuth";
+import { useRemoteProfile } from "../app/useRemoteProfile";
+import { authErrorMessage } from "../lib/supabase/auth-helpers";
+import { isProfileId } from "../lib/supabase/profiles";
+import { Notice } from "./Ui";
 
 export function Layout() {
   const { pathname } = useLocation();
   const [params, setParams] = useSearchParams();
-  const { accountOpen, setAccountOpen, profile } = usePreview();
+  const auth = useAuth();
+  const remote = useRemoteProfile(auth.session?.user.id);
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState("");
   const previousPath = useRef(pathname);
-  const showStates = ![
-    "/ingresar",
-    "/registro",
-    "/recuperar-acceso",
-    "/actualizar-contrasena",
-  ].includes(pathname);
+  const realPage =
+    [
+      "/ingresar",
+      "/registro",
+      "/recuperar-acceso",
+      "/actualizar-contrasena",
+      "/confirmar-correo",
+      "/mi-perfil",
+    ].includes(pathname) ||
+    (pathname.startsWith("/usuarios/") &&
+      isProfileId(pathname.split("/")[2] ?? ""));
+  const showStates = !realPage;
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -56,7 +69,7 @@ export function Layout() {
             <NavLink to="/explorar">Explorar</NavLink>
           </nav>
           <div className="header-actions">
-            {!accountOpen && (
+            {!auth.session && (
               <Link className="login-link" to="/ingresar">
                 Ingresar
               </Link>
@@ -65,21 +78,37 @@ export function Layout() {
               <summary>
                 <Icon name="user" size={18} />
                 <span>
-                  {accountOpen ? profile.name.split(" · ")[0] : "Mi espacio"}
+                  {auth.session
+                    ? (remote.profile?.display_name ?? "Mi cuenta")
+                    : "Mi espacio"}
                 </span>
               </summary>
-              <nav aria-label="Mi cuenta de ejemplo">
-                <span className="menu-caption">CUENTA DE EJEMPLO</span>
+              <nav aria-label="Mi cuenta">
+                <span className="menu-caption">CUENTA TRADENET</span>
                 <Link to="/mi-perfil">Mi perfil</Link>
-                <Link to="/mis-publicaciones">Mis publicaciones</Link>
-                <Link to="/favoritos">Favoritos</Link>
-                <Link to="/mensajes">Mensajes</Link>
-                <Link to="/admin/reportes">Vista de moderación</Link>
-                {accountOpen && (
-                  <button onClick={() => setAccountOpen(false)}>
-                    Salir de la vista de cuenta
+                {auth.session && (
+                  <button
+                    disabled={signingOut}
+                    onClick={async () => {
+                      setSigningOut(true);
+                      setSignOutError("");
+                      try {
+                        await auth.signOut();
+                      } catch (cause) {
+                        setSignOutError(authErrorMessage(cause));
+                      } finally {
+                        setSigningOut(false);
+                      }
+                    }}
+                  >
+                    {signingOut ? "Cerrando sesión…" : "Cerrar sesión"}
                   </button>
                 )}
+                <span className="menu-caption">DEMOSTRACIÓN LOCAL</span>
+                <Link to="/mis-publicaciones">Publicaciones de ejemplo</Link>
+                <Link to="/favoritos">Favoritos de ejemplo</Link>
+                <Link to="/mensajes">Mensajes de ejemplo</Link>
+                <Link to="/admin/reportes">Moderación de ejemplo</Link>
               </nav>
             </details>
             <Link className="button button-dark button-small" to="/publicar">
@@ -91,10 +120,16 @@ export function Layout() {
       <div className="preview-banner">
         <div className="container preview-inner">
           <p>
-            <strong>Vista de demostración</strong>
+            <strong>
+              {realPage
+                ? "Cuentas y perfiles conectados"
+                : "Catálogo de demostración"}
+            </strong>
             <span>
               {" "}
-              · Datos ficticios. Los cambios se reinician al recargar.
+              {realPage
+                ? " · El nombre y la imagen de tu cuenta se guardan en TradeNet."
+                : " · Productos y mensajes ficticios. Sus cambios se reinician al recargar."}
             </span>
           </p>
           {showStates && (
@@ -121,6 +156,11 @@ export function Layout() {
         </div>
       </div>
       <main id="contenido" tabIndex={-1}>
+        {signOutError && (
+          <div className="container">
+            <Notice error>{signOutError}</Notice>
+          </div>
+        )}
         <Outlet />
       </main>
       <footer className="footer">

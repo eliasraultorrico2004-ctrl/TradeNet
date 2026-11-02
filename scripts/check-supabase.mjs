@@ -33,6 +33,7 @@ if (configuration.status !== "ready") {
       signal: AbortSignal.timeout(15000),
     });
     if (!settings.ok) throw new Error(`Auth respondió HTTP ${settings.status}`);
+    const authSettings = await settings.json();
     const [categories, cities, products, privateMessages, privateSchema] =
       await Promise.all([
         client
@@ -72,6 +73,11 @@ if (configuration.status !== "ready") {
       checkedAt: new Date().toISOString(),
       projectUrl: configuration.url,
       auth: "ok",
+      authSettings: {
+        emailEnabled: authSettings.external?.email === true,
+        confirmationRequired: authSettings.mailer_autoconfirm === false,
+        signupEnabled: authSettings.disable_signup === false,
+      },
       categories: categories.data.length,
       cities: cities.data.length,
       activeProducts: products.count,

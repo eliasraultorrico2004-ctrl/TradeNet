@@ -4,7 +4,9 @@ Marketplace web en español, desarrollado en este repositorio desde VS Code con 
 
 ## Estado del proyecto
 
-La **fase 4: infraestructura de Supabase** ya está aplicada y verificada en el proyecto remoto: tablas, RLS, almacenamiento privado y cliente tipado. La interfaz de la fase 3 sigue funcionando como demostración local hasta conectar las cuentas y las operaciones en las siguientes fases.
+La **fase 5: cuentas y perfiles** ya está implementada: registro, confirmación de correo, ingreso, recuperación, cierre de sesión y edición persistente del nombre y avatar mediante Supabase. La infraestructura de la fase 4 permanece aplicada en el proyecto remoto.
+
+El catálogo, las publicaciones, los favoritos, los mensajes y la moderación todavía usan datos ficticios y están identificados como demostración. La entrega de correos debe comprobarse con una dirección propia; las pruebas automatizadas de cuentas usan un servicio local aislado.
 
 La primera versión permitirá explorar productos físicos nuevos y usados, crear una cuenta, publicar artículos y conversar con vendedores para acordar una compra. El lanzamiento será en **Bolivia**, con precios en **bolivianos (BOB)**.
 
@@ -36,7 +38,9 @@ npm run dev
 
 Abrir la dirección que muestra Vite: normalmente `http://127.0.0.1:5173`. Ese puerto se mantiene fijo; si está ocupado, se debe liberar antes de iniciar. Para detener el servidor, pulsa `Ctrl+C` en su terminal.
 
-La demostración funciona sin credenciales. Para usar el cliente real, `.env.example` documenta `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY`; los valores de este entorno están en `.env.local`, excluido de Git. Los archivos `.env` nunca deben contener claves secretas con prefijo `VITE_`, porque ese prefijo expone valores al navegador. No se usa `EXPO_PUBLIC_` en esta aplicación web.
+El catálogo de demostración funciona sin credenciales. Para las cuentas y perfiles reales, `.env.example` documenta `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY`; los valores de este entorno están en `.env.local`, excluido de Git. Los archivos `.env` nunca deben contener claves secretas con prefijo `VITE_`, porque ese prefijo expone valores al navegador. No se usa `EXPO_PUBLIC_` en esta aplicación web.
+
+Durante el desarrollo, Supabase Auth debe tener Site URL `http://127.0.0.1:5173` y Redirect URLs `http://127.0.0.1:5173/**` y `http://localhost:5173/**`. Su configuración fue confirmada por el usuario. Al publicar, se cambiarán por el dominio definitivo. Los enlaces de confirmación usan `/confirmar-correo` y los de recuperación `/actualizar-contrasena`.
 
 ## Comprobaciones
 
@@ -46,18 +50,21 @@ npm run build
 npm run preview
 npm run test:db
 npm run test:config
+npm run test:auth
 npm run supabase:check
 ```
 
 `build` comprueba los tipos y genera `dist/`. `preview` permite revisar esa compilación localmente. Al alojar la aplicación, el servidor debe redirigir las rutas de la aplicación hacia `index.html`, para que funcionen al abrir enlaces directos o recargar.
 
-`test:db` comprueba las migraciones y permisos en PostgreSQL en memoria, sin tocar el proyecto remoto. `test:config` valida la configuración pública. `supabase:check` necesita acceso a Internet y comprueba la API real sin escribir datos; no imprime claves.
+`test:db` comprueba las migraciones y permisos en PostgreSQL en memoria, sin tocar el proyecto remoto. `test:config` valida la configuración pública. `test:auth` comprueba las cuentas y los perfiles usando el SDK real contra respuestas HTTP locales simuladas. `supabase:check` necesita acceso a Internet y comprueba la API real y la configuración pública de Auth sin escribir datos; no imprime claves.
+
+Para repetir la revisión visual aislada: `node scripts/preview-auth.mjs`, con Node compatible. Abre `http://127.0.0.1:5174` y usa `ana@example.test` / `Prueba-12345`. Son datos sintéticos exclusivos de ese proceso: no se envían correos ni se accede al Supabase remoto. Detén el proceso con Ctrl+C. El comando normal `npm run dev` utiliza las credenciales reales de `.env.local`.
 
 ## Estructura
 
 ```text
 src/
-  app/          Rutas y estado temporal de la demostración
+  app/          Rutas, sesiones reales, carga de perfiles y estado de demostración
   components/   Navegación, productos, formularios y estados compartidos
   config/       Mercado boliviano y categorías iniciales
   data/         Productos, perfiles y conversaciones ficticios
@@ -75,16 +82,21 @@ docs/           Alcance y registro de las fases
 - Navegación por todas las rutas de la fase 1 y página para direcciones desconocidas.
 - Inicio, catálogo, detalle y galería de productos adaptables a celular y computadora, con ilustraciones propias de ejemplo.
 - Búsqueda sin distinguir tildes ni mayúsculas, filtros por categoría, ciudad, condición y precio, y ordenamiento. Los parámetros se conservan en la URL; se aplican a los datos ficticios.
-- Formularios de ingreso, registro y recuperación, con validación y avisos claros de que no operan sobre cuentas reales.
-- Perfil público y edición de nombre e imagen de la cuenta de ejemplo.
+- Registro por correo y contraseña, confirmación y reenvío del enlace.
+- Ingreso real, restauración y renovación de sesión; cierre de sesión en el navegador y sus pestañas.
+- Solicitud de recuperación y actualización de contraseña con sesión válida.
+- Perfil público real sin correo ni privilegios, edición del nombre y carga, reemplazo y eliminación de avatar persistentes.
+- Protección de `/mi-perfil`, con retorno al destino solicitado después de ingresar y sin permitir redirecciones externas.
 - Creación y edición de publicaciones locales con fotos y vista previa, pausa, reactivación, venta y eliminación con confirmación.
 - Favoritos, bandeja de conversaciones y envío de mensajes locales de ejemplo.
 - Vista de moderación con reportes ficticios, ocultamiento y restauración de publicaciones.
 - Selector de estados de carga, vacío y error en las pantallas con contenido, para revisar el diseño.
 - Configuración centralizada para Bolivia, BOB y productos nuevos y usados.
 
-**Los datos y las operaciones de esta fase son de demostración.** No se guardan en una base de datos ni en el almacenamiento del navegador. Los cambios, fotos elegidas y mensajes se pierden al recargar o cerrar la página. Los formularios de cuentas no envían correos, no validan credenciales ni crean cuentas; usa datos ficticios para revisarlos.
+**Las cuentas y los perfiles guardan datos reales.** Usa un correo que controles en `/registro`. Supabase conserva las credenciales y la aplicación almacena la sesión mediante su SDK; la contraseña no se guarda en el estado de la aplicación. Los perfiles se guardan en `profiles` y sus imágenes en el bucket privado `avatars`, con enlaces de lectura temporales.
 
-El menú «Mi espacio» permite recorrer las pantallas de ejemplo. En ingreso y registro, «Abrir cuenta de ejemplo» muestra la navegación de la cuenta sin simular una autenticación real. La vista de moderación también es pública para revisión: no constituye control de acceso. Los permisos del backend real ya están preparados; las sesiones y las operaciones de la interfaz se conectarán en las fases correspondientes.
+**Las operaciones del catálogo y de las demás pantallas de ejemplo siguen siendo temporales.** Sus cambios, fotos elegidas, favoritos y mensajes se pierden al recargar. El menú distingue la cuenta real de la demostración. Ingresar no convierte los productos ficticios en publicaciones del usuario. La moderación de ejemplo es pública para revisar su diseño; el backend real conserva los permisos restrictivos de la fase 4.
 
-Los detalles de las entregas están en [fase 2](docs/fase-2-base.md), [fase 3](docs/fase-3-interfaz.md) y [fase 4](docs/fase-4-supabase.md). La siguiente fase es conectar las cuentas y perfiles reales a Supabase.
+Si el correo de confirmación no llega, revisa spam, los límites y la configuración de SMTP en Supabase. El servicio de correo predeterminado tiene restricciones; la aplicación muestra un aviso si una dirección no está autorizada. Consulta [la guía oficial de SMTP](https://supabase.com/docs/guides/auth/auth-smtp).
+
+Los detalles de las entregas están en [fase 2](docs/fase-2-base.md), [fase 3](docs/fase-3-interfaz.md), [fase 4](docs/fase-4-supabase.md) y [fase 5](docs/fase-5-cuentas.md). La siguiente fase es conectar las publicaciones, el catálogo y la búsqueda a Supabase.

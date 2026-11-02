@@ -13,15 +13,7 @@ export const normalize = (value: string) =>
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .trim();
-export function safeDestination(value: string | null) {
-  // Only allow known internal route families; never forward credentials or external URLs.
-  return value &&
-    /^\/(?:publicar|mi-perfil|mis-publicaciones|favoritos|mensajes(?:\/[a-zA-Z0-9-]+)?|productos\/[a-zA-Z0-9-]+(?:\/editar)?)$/.test(
-      value,
-    )
-    ? value
-    : "/mi-perfil";
-}
+export { safeDestination } from "./supabase/auth-helpers";
 export function filterProducts(products: Product[], params: URLSearchParams) {
   const words = normalize(params.get("q") ?? "")
     .split(/\s+/)
