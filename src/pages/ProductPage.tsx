@@ -1,43 +1,42 @@
+import { sortedImages } from "../lib/supabase/products";
 import { useState } from "react";
-import type { FormEvent } from "react";
-import { Link, useNavigate, useParams } from "react-router";
-import { usePreview } from "../app/usePreview";
-import { myId, reportReasons } from "../data/demo";
-import { categories } from "../config/market";
-import { isAvailable, isVisible, money } from "../lib/catalog";
-import { ProductVisual } from "../components/ProductVisual";
-import { ProductCard } from "../components/ProductCard";
+import { Link, useParams } from "react-router";
+import { useAuth } from "../app/useAuth";
 import {
-  Avatar,
-  DataState,
-  Dialog,
-  EmptyState,
-  Notice,
-} from "../components/Ui";
+  productService,
+  useProductImageUrls,
+  useProductResource,
+} from "../app/useProducts";
+import { useAvatarUrl } from "../app/useRemoteProfile";
+import { money } from "../lib/catalog";
+import { statusLabels } from "../lib/supabase/products";
+import type { Listing } from "../lib/supabase/products";
+import { Avatar, EmptyState, Notice } from "../components/Ui";
 import { Icon } from "../components/Icon";
+import {
+  ListingGrid,
+  ListingImage,
+  ResourceState,
+} from "../components/Listing";
 
 export function ProductPage() {
-  const { id } = useParams();
-  const navigate = useNavigate();
-  const {
-    products,
-    favorites,
-    toggleFavorite,
-    getProfile,
-    startConversation,
-    reportProduct,
-  } = usePreview();
-  const [selected, setSelected] = useState(0);
-  const [reportOpen, setReportOpen] = useState(false);
-  const [feedback, setFeedback] = useState("");
-  const product = products.find((item) => item.id === id);
-  if (!product || !isVisible(product) || product.status === "pausada")
+  const { id = "" } = useParams();
+  const resource = useProductResource(`product:${id}`, () =>
+    productService().get(id),
+  );
+  if (resource.loading || resource.error)
+    return (
+      <div className="container inner-page">
+        <ResourceState {...resource} />
+      </div>
+    );
+  if (!resource.data)
     return (
       <div className="container inner-page">
         <EmptyState
-          title="Este producto no está disponible"
           headingLevel={1}
-          description="La publicación pudo haber sido retirada o pausada. Puedes encontrar otras oportunidades en el catálogo."
+          title="Este producto no está disponible"
+          description="La publicación pudo haber sido retirada, pausada o eliminada. Revisa otras oportunidades en el catálogo."
           action={
             <Link className="button button-dark" to="/explorar">
               Explorar productos
@@ -46,211 +45,129 @@ export function ProductPage() {
         />
       </div>
     );
-  const seller = getProfile(product.sellerId)!;
-  const own = product.sellerId === myId;
-  const saved = favorites.includes(product.id);
-  const related = products
-    .filter(
-      (item) =>
-        item.id !== id &&
-        item.category === product.category &&
-        isAvailable(item),
-    )
-    .slice(0, 4);
-  const gallerySize = product.photos.length || 2;
-  function submitReport(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const sent = reportProduct(
-      product!.id,
-      String(form.get("reason")),
-      String(form.get("detail") ?? ""),
-    );
-    setReportOpen(false);
-    setFeedback(
-      sent
-        ? "Reporte añadido a la vista de moderación de ejemplo. No se envió a un servicio real."
-        : "Ya tienes un reporte pendiente para este producto.",
-    );
-  }
+  return <ProductDetail key={resource.data.id} product={resource.data} />;
+}
+
+function ProductDetail({ product }: { product: Listing }) {
+  const { session } = useAuth();
+  const [selected, setSelected] = useState(0);
+  const images = sortedImages(product);
+  const { urls, reload } = useProductImageUrls(
+    images.map((image) => image.storage_path),
+  );
+  const avatar = useAvatarUrl(product.profiles?.avatar_path);
+  const own = session?.user.id === product.seller_id;
+  const seller = product.profiles?.display_name ?? "Vendedor de TradeNet";
+  const related = useProductResource(
+    `related:${product.id}:${product.category_id}`,
+    () =>
+      productService().catalog(
+        new URLSearchParams({ categoria: product.category_id }),
+      ),
+  );
   return (
-    <div className="container inner-page product-detail-page" key={id}>
+    <div className="container inner-page product-detail-page">
       <nav className="breadcrumbs" aria-label="Ubicación">
         <Link to="/explorar">Explorar</Link>
         <span>/</span>
-        <Link to={`/explorar?categoria=${product.category}`}>
-          {categories.find((item) => item.id === product.category)?.name}
+        <Link to={`/explorar?categoria=${product.category_id}`}>
+          {product.categories?.name ?? "Categoría"}
         </Link>
         <span>/</span>
         <span>{product.title}</span>
       </nav>
-      <DataState>
-        <div className="product-detail-grid">
-          <section className="product-gallery" aria-label="Fotos del producto">
-            <div className="gallery-main">
-              <ProductVisual
-                product={product}
-                photo={product.photos[selected]}
-                variant={selected}
-              />
-              {product.status === "vendida" && (
-                <span className="sold-overlay">Vendido</span>
-              )}
-            </div>
-            <div className="gallery-thumbnails">
-              {Array.from({ length: gallerySize }, (_, index) => (
-                <button
-                  key={index}
-                  className={selected === index ? "selected" : ""}
-                  aria-label={`Ver imagen ${index + 1}`}
-                  aria-pressed={selected === index}
-                  onClick={() => setSelected(index)}
-                >
-                  <ProductVisual
-                    product={product}
-                    photo={product.photos[index]}
-                    variant={index}
-                  />
-                </button>
-              ))}
-            </div>
-            {!product.photos.length && (
-              <p className="helper-text">
-                Ilustraciones de ejemplo; las publicaciones reales tendrán fotos
-                del vendedor.
-              </p>
+      {own && (product.hidden_at || product.status !== "activa") && (
+        <Notice>
+          {product.hidden_at
+            ? `Oculta por moderación: ${product.hidden_reason ?? "Publicación en revisión"}. Editarla no restaura su visibilidad.`
+            : `Estado: ${statusLabels[product.status]}. ${product.status === "vendida" ? "Ya no aparece entre los productos disponibles." : "Esta publicación solo es visible para ti."}`}
+        </Notice>
+      )}
+      <div className="product-detail-grid">
+        <section className="product-gallery" aria-label="Fotos del producto">
+          <div className="gallery-main">
+            <ListingImage
+              src={urls[images[selected]?.storage_path]}
+              title={product.title}
+              retry={reload}
+            />
+            {product.status === "vendida" && (
+              <span className="sold-overlay">Vendido</span>
             )}
-          </section>
-          <section className="product-info">
-            <div className="detail-tags">
-              <span className="pill">{product.condition}</span>
-              <span className="pill pill-light">
-                {product.status === "vendida" ? "Vendido" : "Disponible"}
-              </span>
-            </div>
-            <h1>{product.title}</h1>
-            <p className="detail-price">
-              {money(product.price)} <span>BOB</span>
-            </p>
-            <p className="product-location">
-              <Icon name="pin" size={17} />
-              {product.city}, Bolivia
-            </p>
-            <hr />
-            <Link className="seller-card" to={`/usuarios/${seller.id}`}>
-              <Avatar name={seller.name} src={seller.avatar} />
-              <div>
-                <span>Publicado por</span>
-                <strong>{seller.name}</strong>
-                <span>Ver perfil del vendedor ↗</span>
-              </div>
-            </Link>
-            {own ? (
-              <Link
-                className="button button-dark full-width"
-                to={`/productos/${product.id}/editar`}
-              >
-                <Icon name="edit" size={18} /> Editar mi publicación
-              </Link>
-            ) : (
+          </div>
+          <div className="gallery-thumbnails">
+            {images.map((image, index) => (
               <button
-                className="button button-dark full-width"
-                disabled={!isAvailable(product)}
-                onClick={() => {
-                  const conversation = startConversation(product.id);
-                  if (conversation) navigate(`/mensajes/${conversation}`);
-                }}
+                key={image.id}
+                className={selected === index ? "selected" : ""}
+                aria-label={`Ver imagen ${index + 1}`}
+                aria-pressed={selected === index}
+                onClick={() => setSelected(index)}
               >
-                <Icon name="message" size={18} />
-                {product.status === "vendida"
-                  ? "Este producto ya se vendió"
-                  : "Contactar vendedor"}
+                <ListingImage
+                  src={urls[image.storage_path]}
+                  title={`Foto ${index + 1} de ${product.title}`}
+                />
               </button>
-            )}
-            <button
-              className="button button-outline full-width"
-              aria-pressed={saved}
-              onClick={() => toggleFavorite(product.id)}
-            >
-              <Icon name="heart" size={18} />
-              {saved ? "Guardado en favoritos" : "Guardar en favoritos"}
-            </button>
-            <p className="contact-note">
-              Conversa y acuerda el pago y la entrega directamente con el
-              vendedor.
-            </p>
-            {!own && isAvailable(product) && (
-              <button
-                className="subtle-button"
-                onClick={() => setReportOpen(true)}
-              >
-                Reportar esta publicación
-              </button>
-            )}
-          </section>
-        </div>
-        <section className="description-section">
-          <h2>Un poco más sobre este hallazgo</h2>
-          <p>{product.description}</p>
+            ))}
+          </div>
         </section>
-        {feedback && <Notice>{feedback}</Notice>}
-        {related.length > 0 && (
+        <section className="product-info">
+          <div className="detail-tags">
+            <span className="pill">{product.condition}</span>
+            <span className="pill pill-light">
+              {statusLabels[product.status]}
+            </span>
+          </div>
+          <h1>{product.title}</h1>
+          <p className="detail-price">
+            {money(product.price)} <span>BOB</span>
+          </p>
+          <p className="product-location">
+            <Icon name="pin" size={17} />
+            {product.cities?.name ?? "Bolivia"}, Bolivia
+          </p>
+          <hr />
+          <Link className="seller-card" to={`/usuarios/${product.seller_id}`}>
+            <Avatar name={seller} src={avatar} />
+            <div>
+              <span>Publicado por</span>
+              <strong>{seller}</strong>
+              <span>Ver perfil del vendedor ↗</span>
+            </div>
+          </Link>
+          {own && (
+            <Link
+              className="button button-dark full-width"
+              to={`/productos/${product.id}/editar`}
+            >
+              <Icon name="edit" size={18} />
+              Editar mi publicación
+            </Link>
+          )}
+          <p className="contact-note">
+            Los favoritos y el chat entre comprador y vendedor estarán
+            disponibles en la siguiente fase.
+          </p>
+        </section>
+      </div>
+      <section className="description-section">
+        <h2>Un poco más sobre este hallazgo</h2>
+        <p>{product.description}</p>
+      </section>
+      {related.data &&
+        related.data.products.some((item) => item.id !== product.id) && (
           <section className="recent-section">
             <div className="section-heading">
               <h2>Más por descubrir</h2>
             </div>
-            <div className="product-grid">
-              {related.map((item) => (
-                <ProductCard key={item.id} product={item} />
-              ))}
-            </div>
+            <ListingGrid
+              products={related.data.products
+                .filter((item) => item.id !== product.id)
+                .slice(0, 4)}
+            />
           </section>
         )}
-      </DataState>
-      {reportOpen && (
-        <Dialog
-          title="Reportar publicación"
-          onClose={() => setReportOpen(false)}
-        >
-          <p className="helper-text">
-            Ayúdanos a cuidar la comunidad. Este reporte solo se añadirá a la
-            demostración local.
-          </p>
-          <form className="stack-form" onSubmit={submitReport}>
-            <div className="field">
-              <label htmlFor="report-reason">Motivo</label>
-              <select id="report-reason" name="reason" required>
-                {reportReasons.map((reason) => (
-                  <option key={reason}>{reason}</option>
-                ))}
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="report-detail">
-                Cuéntanos un poco más (opcional)
-              </label>
-              <textarea
-                id="report-detail"
-                name="detail"
-                maxLength={1000}
-                rows={4}
-              />
-            </div>
-            <div className="form-actions">
-              <button
-                className="button button-outline"
-                type="button"
-                onClick={() => setReportOpen(false)}
-              >
-                Cancelar
-              </button>
-              <button className="button button-dark" type="submit">
-                Añadir reporte de ejemplo
-              </button>
-            </div>
-          </form>
-        </Dialog>
-      )}
     </div>
   );
 }

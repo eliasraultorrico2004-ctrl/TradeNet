@@ -1,90 +1,73 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Link, useParams } from "react-router";
-import { usePreview } from "../app/usePreview";
+import { Link, Navigate, useParams, useSearchParams } from "react-router";
 import { useAuth } from "../app/useAuth";
 import { useAvatarUrl, useRemoteProfile } from "../app/useRemoteProfile";
 import { createProfileService, isProfileId } from "../lib/supabase/profiles";
 import type { RemoteProfile } from "../lib/supabase/profiles";
 import { getSupabase } from "../lib/supabase/client";
 import { validateName } from "../lib/supabase/auth-helpers";
-import { isAvailable } from "../lib/catalog";
 import { readImage } from "../lib/images";
+import { Avatar, EmptyState, Notice, PageHeading } from "../components/Ui";
+import { productService, useProductResource } from "../app/useProducts";
 import {
-  Avatar,
-  DataState,
-  EmptyState,
-  Notice,
-  PageHeading,
-} from "../components/Ui";
-import { ProductCard } from "../components/ProductCard";
+  CatalogEmpty,
+  ListingGrid,
+  Pagination,
+  ResourceState,
+} from "../components/Listing";
 
 export function PublicProfilePage() {
   const { id = "" } = useParams();
-  return isProfileId(id) ? (
-    <RealPublicProfile id={id} key={id} />
-  ) : (
-    <DemoPublicProfile id={id} />
-  );
-}
-
-function DemoPublicProfile({ id }: { id: string }) {
-  const { getProfile, products } = usePreview();
-  const seller = getProfile(id);
-  if (!seller)
+  if (!isProfileId(id))
     return (
       <div className="container inner-page">
         <EmptyState
           title="No encontramos este perfil"
           headingLevel={1}
-          description="El enlace no corresponde a un perfil disponible."
-          action={
-            <Link className="button button-dark" to="/explorar">
-              Volver al catálogo
-            </Link>
-          }
+          description="Revisa el enlace del vendedor e intenta de nuevo."
         />
       </div>
     );
-  const listings = products.filter(
-    (item) => item.sellerId === seller.id && isAvailable(item),
+  return <RealPublicProfile id={id} key={id} />;
+}
+
+function SellerCatalog({ id }: { id: string }) {
+  const [params, setParams] = useSearchParams();
+  const listings = useProductResource(`seller:${id}:${params}`, () =>
+    productService().catalog(params, id),
   );
+  const pageCount = Math.max(1, Math.ceil((listings.data?.count ?? 0) / 20));
+  if (listings.data && listings.data.page > pageCount) {
+    const next = new URLSearchParams(params);
+    next.set("pagina", String(pageCount));
+    return <Navigate replace to={`/usuarios/${id}?${next}`} />;
+  }
   return (
-    <div className="container inner-page">
-      <DataState>
-        <div className="public-profile-heading">
-          <Avatar name={seller.name} src={seller.avatar} large />
-          <div>
-            <p className="eyebrow">CONOCE A LA COMUNIDAD</p>
-            <h1>{seller.name}</h1>
-            <p className="helper-text">
-              En TradeNet desde{" "}
-              {new Intl.DateTimeFormat("es-BO", {
-                month: "long",
-                year: "numeric",
-              }).format(new Date(`${seller.joined}T12:00:00`))}
-            </p>
-          </div>
-          <span className="pill">Perfil de ejemplo</span>
-        </div>
-        <div className="section-heading">
-          <h2>Sus publicaciones de ejemplo</h2>
-          <span className="helper-text">{listings.length} disponibles</span>
-        </div>
-        {listings.length ? (
-          <div className="product-grid">
-            {listings.map((product) => (
-              <ProductCard product={product} key={product.id} />
-            ))}
-          </div>
+    <>
+      <div className="section-heading">
+        <h2>Sus publicaciones activas</h2>
+        <span className="helper-text">
+          {listings.data?.count ?? "…"} disponibles
+        </span>
+      </div>
+      <ResourceState {...listings} />
+      {listings.data &&
+        (listings.data.products.length ? (
+          <ListingGrid products={listings.data.products} />
         ) : (
-          <EmptyState
-            title="Todavía no tiene publicaciones activas"
-            description="Los próximos productos de este vendedor aparecerán aquí."
-          />
-        )}
-      </DataState>
-    </div>
+          <CatalogEmpty />
+        ))}
+      <Pagination
+        page={listings.data?.page ?? 1}
+        count={listings.data?.count ?? 0}
+        change={(page) => {
+          const next = new URLSearchParams(params);
+          next.set("pagina", String(page));
+          setParams(next);
+        }}
+      />
+    </>
   );
 }
 
@@ -118,10 +101,7 @@ function RealPublicProfile({ id }: { id: string }) {
               </p>
             </div>
           </div>
-          <Notice>
-            Las publicaciones de cuentas reales estarán disponibles al conectar
-            el catálogo en la siguiente fase.
-          </Notice>
+          <SellerCatalog id={id} />
         </>
       ) : (
         <EmptyState

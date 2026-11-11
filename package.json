@@ -15,6 +15,8 @@
     "test:db": "node scripts/test-database.mjs",
     "test:config": "node --test scripts/test-supabase-config.mjs",
     "test:auth": "node --test scripts/test-auth.mjs",
+    "test:products": "node --test scripts/test-products.mjs",
+    "test:products:preview": "node scripts/preview-auth.mjs --products",
     "supabase:check": "node scripts/check-supabase.mjs"
   },
   "dependencies": {

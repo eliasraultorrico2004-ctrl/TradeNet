@@ -1715,6 +1715,37 @@ hr {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+.listing-photo-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: #edf1e6;
+  color: var(--muted);
+  min-height: 150px;
+  height: 100%;
+  width: 100%;
+  text-align: center;
+  font-size: 12px;
+}
+.publish-fields {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.publish-preview > .product-card > .product-photo {
+  height: 220px;
+}
+.image-refresh {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+.status-borrador {
+  background: #f1e7ce;
+  color: #765d23;
+}
 .auth-fields {
   display: flex;
   flex-direction: column;

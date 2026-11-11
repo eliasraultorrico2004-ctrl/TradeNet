@@ -1,93 +1,105 @@
+import { sortedImages } from "../lib/supabase/products";
 import { useState } from "react";
-import { Link, useSearchParams } from "react-router";
-import { usePreview } from "../app/usePreview";
-import type { Product, ProductStatus } from "../data/demo";
-import { isVisible, money } from "../lib/catalog";
-import { ProductVisual } from "../components/ProductVisual";
-import { ProductCard } from "../components/ProductCard";
+import { Link, Navigate, useSearchParams } from "react-router";
+import { useAuth } from "../app/useAuth";
 import {
-  DataState,
-  Dialog,
-  EmptyState,
-  Notice,
-  PageHeading,
-} from "../components/Ui";
+  productService,
+  useProductImageUrls,
+  useProductResource,
+} from "../app/useProducts";
+import {
+  catalogFilters,
+  listingError,
+  listingStatuses,
+  statusLabels,
+} from "../lib/supabase/products";
+import type { Listing, ListingStatus } from "../lib/supabase/products";
+import { money } from "../lib/catalog";
+import { ListingImage, Pagination, ResourceState } from "../components/Listing";
+import { Dialog, EmptyState, Notice, PageHeading } from "../components/Ui";
 import { Icon } from "../components/Icon";
 
-export function FavoritesPage() {
-  const { products, favorites, toggleFavorite } = usePreview();
-  const saved = products.filter((product) => favorites.includes(product.id));
-  const available = saved.filter(
-    (product) => isVisible(product) && product.status === "activa",
-  );
-  const unavailable = saved.filter(
-    (product) => !isVisible(product) || product.status !== "activa",
-  );
+export function UpcomingPage({ kind }: { kind: "favorites" | "messages" }) {
   return (
-    <>
-      <PageHeading
-        title="Eso que no quieres perder de vista."
-        description="Tus favoritos, listos para volver a encontrarlos."
-      />
-      <DataState
-        emptyTitle="Tu próximo favorito te espera"
-        emptyDescription="Guarda productos con el corazón para encontrarlos en este espacio."
-      >
-        {!saved.length ? (
-          <EmptyState
-            title="Tu próximo favorito te espera"
-            description="Guarda productos con el corazón para encontrarlos en este espacio."
-            action={
-              <Link className="button button-dark" to="/explorar">
-                Explorar productos
-              </Link>
-            }
-          />
-        ) : (
-          <>
-            <div className="product-grid account-product-grid">
-              {available.map((product) => (
-                <ProductCard product={product} key={product.id} />
-              ))}
-            </div>
-            {unavailable.map((product) => (
-              <div className="unavailable-favorite" key={product.id}>
-                <div>
-                  <strong>Publicación no disponible</strong>
-                  <p>Este favorito se vendió o fue retirado del catálogo.</p>
-                </div>
-                <button
-                  className="subtle-button"
-                  onClick={() => toggleFavorite(product.id)}
-                >
-                  Quitar de favoritos
-                </button>
-              </div>
-            ))}
-          </>
-        )}
-      </DataState>
-    </>
+    <EmptyState
+      headingLevel={1}
+      title={
+        kind === "favorites"
+          ? "Tus próximos favoritos"
+          : "Pronto podrás conversar aquí"
+      }
+      description={
+        kind === "favorites"
+          ? "Podrás guardar productos de la comunidad en la siguiente fase."
+          : "El chat entre compradores y vendedores se conectará en la siguiente fase."
+      }
+      action={
+        <Link className="button button-dark" to="/explorar">
+          Explorar productos
+        </Link>
+      }
+    />
   );
 }
+
 export function ListingsPage() {
-  const { ownProducts, changeStatus, deleteProduct } = usePreview();
+  const { session } = useAuth();
   const [params, setParams] = useSearchParams();
-  const [confirmation, setConfirmation] = useState<{
-    product: Product;
-    action: "delete" | "sold";
-  } | null>(null);
-  const [feedback, setFeedback] = useState("");
+  const page = catalogFilters(
+    new URLSearchParams({ pagina: params.get("pagina") ?? "1" }),
+  ).page;
   const status = params.get("estado") ?? "todas";
-  const shown = ownProducts.filter(
-    (product) => status === "todas" || product.status === status,
+  const resource = useProductResource(
+    `own:${session?.user.id}:${status}:${page}`,
+    () => productService().own(session!.user.id, status, page),
   );
-  const tabs: { value: string; label: string }[] = [
-    { value: "todas", label: "Todas" },
-    { value: "activa", label: "Activas" },
-    { value: "pausada", label: "Pausadas" },
-    { value: "vendida", label: "Vendidas" },
-  ];
+  const [confirmation, setConfirmation] = useState<{
+    product: Listing;
+    action: "deleted" | "vendida";
+  } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState("");
+  const [error, setError] = useState("");
+  const products = resource.data?.products ?? [];
+  const { urls, reload: reloadImages } = useProductImageUrls(
+    products.flatMap((product) =>
+      sortedImages(product)
+        .slice(0, 1)
+        .map((image) => image.storage_path),
+    ),
+  );
+  const pageCount = Math.max(1, Math.ceil((resource.data?.count ?? 0) / 20));
+  if (resource.data && page > pageCount) {
+    const next = new URLSearchParams(params);
+    next.set("pagina", String(pageCount));
+    return <Navigate replace to={`/mis-publicaciones?${next}`} />;
+  }
+  function updateParams(state: string, pageNumber = 1) {
+    const next = new URLSearchParams();
+    if (state !== "todas") next.set("estado", state);
+    if (pageNumber > 1) next.set("pagina", String(pageNumber));
+    setParams(next);
+  }
+  async function change(product: Listing, target: ListingStatus | "deleted") {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    setFeedback("");
+    try {
+      await productService().changeStatus(product, target);
+      setFeedback(
+        target === "deleted"
+          ? "Publicación eliminada. Se retiró del catálogo."
+          : `Publicación ${statusLabels[target].toLowerCase()}.`,
+      );
+      setConfirmation(null);
+      resource.reload();
+    } catch (cause) {
+      setError(listingError(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <>
       <PageHeading
@@ -103,163 +115,198 @@ export function ListingsPage() {
       {(params.has("guardado") || feedback) && (
         <Notice>
           {feedback ||
-            "Publicación guardada en la demostración local. Se reiniciará al recargar."}
+            "Publicación guardada. Tus cambios se conservarán al recargar."}
+        </Notice>
+      )}
+      {params.get("limpieza") === "pendiente" && (
+        <Notice>
+          La publicación se guardó. Algunas fotos anteriores quedaron pendientes
+          de limpieza en el almacenamiento.
+        </Notice>
+      )}
+      {error && (
+        <Notice error>
+          {error}{" "}
+          <button className="subtle-button" onClick={resource.reload}>
+            Actualizar publicaciones
+          </button>
         </Notice>
       )}
       <nav className="tabs" aria-label="Estado de mis publicaciones">
-        {tabs.map((tab) => (
+        {["todas", ...listingStatuses].map((value) => (
           <button
-            key={tab.value}
-            aria-pressed={status === tab.value}
-            className={status === tab.value ? "active" : ""}
-            onClick={() => {
-              const next = new URLSearchParams(params);
-              next.set("estado", tab.value);
-              next.delete("guardado");
-              setParams(next);
-            }}
+            key={value}
+            disabled={busy}
+            aria-pressed={status === value}
+            className={status === value ? "active" : ""}
+            onClick={() => updateParams(value)}
           >
-            {tab.label}{" "}
-            <span>
-              {
-                ownProducts.filter(
-                  (product) =>
-                    tab.value === "todas" || product.status === tab.value,
-                ).length
-              }
-            </span>
+            {value === "todas"
+              ? "Todas"
+              : ({
+                  borrador: "Borradores",
+                  activa: "Activas",
+                  pausada: "Pausadas",
+                  vendida: "Vendidas",
+                }[value] ?? value)}
           </button>
         ))}
       </nav>
-      <DataState
-        emptyTitle="Aquí empieza tu próxima venta"
-        emptyDescription="Cuando publiques un producto, podrás administrarlo desde este espacio."
-      >
-        {shown.length ? (
-          <div className="listing-list">
-            {shown.map((product) => (
-              <article className="listing-row" key={product.id}>
-                <div className="listing-thumb">
-                  <ProductVisual product={product} />
-                </div>
-                <div className="listing-information">
-                  <div className="detail-tags">
-                    <span className={`pill status-${product.status}`}>
-                      {product.hidden
-                        ? "Oculta por moderación"
-                        : product.status === "activa"
-                          ? "Activa"
-                          : product.status === "pausada"
-                            ? "Pausada"
-                            : "Vendida"}
-                    </span>
+      <ResourceState {...resource} />
+      {resource.data &&
+        (products.length ? (
+          <>
+            <p className="helper-text">
+              {resource.data.count} publicaciones en esta vista
+            </p>
+            <div className="listing-list">
+              {products.map((product) => (
+                <article className="listing-row" key={product.id}>
+                  <div className="listing-thumb">
+                    <ListingImage
+                      src={urls[sortedImages(product)[0]?.storage_path]}
+                      title={product.title}
+                    />
                   </div>
-                  <h2>{product.title}</h2>
-                  {product.hidden && (
-                    <p className="helper-text">
-                      Motivo de moderación:{" "}
-                      {product.moderationReason ?? "Revisión de la publicación"}
-                    </p>
-                  )}
-                  <p>
-                    {money(product.price)} <span>· {product.city}</span>
-                  </p>
-                  <div className="listing-actions">
-                    <Link to={`/productos/${product.id}/editar`}>Editar</Link>
-                    {!product.hidden && product.status !== "vendida" && (
-                      <>
-                        <button
-                          onClick={() => {
-                            const target: ProductStatus =
-                              product.status === "activa"
-                                ? "pausada"
-                                : "activa";
-                            changeStatus(product.id, target);
-                            setFeedback(
-                              target === "pausada"
-                                ? "Publicación pausada en esta demostración."
-                                : "Publicación reactivada en esta demostración.",
-                            );
-                          }}
-                        >
-                          {product.status === "activa" ? "Pausar" : "Reactivar"}
-                        </button>
-                        <button
-                          onClick={() =>
-                            setConfirmation({ product, action: "sold" })
-                          }
-                        >
-                          Marcar vendida
-                        </button>
-                      </>
+                  <div className="listing-information">
+                    <div className="detail-tags">
+                      <span className={`pill status-${product.status}`}>
+                        {product.hidden_at
+                          ? "Oculta por moderación"
+                          : statusLabels[product.status]}
+                      </span>
+                    </div>
+                    <h2>
+                      <Link to={`/productos/${product.id}`}>
+                        {product.title}
+                      </Link>
+                    </h2>
+                    {product.hidden_at && (
+                      <p className="helper-text">
+                        Motivo de moderación:{" "}
+                        {product.hidden_reason ?? "Publicación en revisión"}
+                      </p>
                     )}
-                    <button
-                      className="danger-text"
-                      onClick={() =>
-                        setConfirmation({ product, action: "delete" })
-                      }
-                    >
-                      Eliminar
-                    </button>
+                    <p>
+                      {money(product.price)}{" "}
+                      <span>· {product.cities?.name ?? "Bolivia"}</span>
+                    </p>
+                    <div className="listing-actions">
+                      <Link to={`/productos/${product.id}/editar`}>
+                        {product.status === "borrador"
+                          ? "Completar borrador"
+                          : "Editar"}
+                      </Link>
+                      {!product.hidden_at && product.status !== "vendida" && (
+                        <>
+                          {product.status === "borrador" ? (
+                            product.product_images.length > 0 && (
+                              <button
+                                disabled={busy}
+                                onClick={() => change(product, "activa")}
+                              >
+                                Publicar
+                              </button>
+                            )
+                          ) : (
+                            <button
+                              disabled={busy}
+                              onClick={() =>
+                                change(
+                                  product,
+                                  product.status === "activa"
+                                    ? "pausada"
+                                    : "activa",
+                                )
+                              }
+                            >
+                              {product.status === "activa"
+                                ? "Pausar"
+                                : "Reactivar"}
+                            </button>
+                          )}
+                          {product.status !== "borrador" && (
+                            <button
+                              disabled={busy}
+                              onClick={() =>
+                                setConfirmation({ product, action: "vendida" })
+                              }
+                            >
+                              Marcar vendida
+                            </button>
+                          )}
+                        </>
+                      )}
+                      <button
+                        disabled={busy}
+                        className="danger-text"
+                        onClick={() =>
+                          setConfirmation({ product, action: "deleted" })
+                        }
+                      >
+                        Eliminar
+                      </button>
+                    </div>
                   </div>
-                </div>
-              </article>
-            ))}
-          </div>
+                </article>
+              ))}
+            </div>
+            <button className="subtle-button" onClick={reloadImages}>
+              Actualizar fotos
+            </button>
+            <Pagination
+              page={page}
+              count={resource.data.count}
+              change={(next) => updateParams(status, next)}
+            />
+          </>
         ) : (
           <EmptyState
-            title={
-              ownProducts.length
-                ? "No hay publicaciones en este estado"
-                : "Aquí empieza tu próxima venta"
-            }
-            description="Publica algo nuevo o revisa las demás pestañas."
+            title="Aquí empieza tu próxima venta"
+            description="No tienes publicaciones en esta vista. Puedes crear una nueva o revisar las otras pestañas."
             action={
               <Link className="button button-dark" to="/publicar">
                 Publicar un producto
               </Link>
             }
           />
-        )}
-      </DataState>
+        ))}
       {confirmation && (
         <Dialog
           title={
-            confirmation.action === "delete"
+            confirmation.action === "deleted"
               ? "¿Eliminar esta publicación?"
               : "¿Ya encontraste un comprador?"
           }
-          onClose={() => setConfirmation(null)}
+          onClose={() => {
+            if (!busy) setConfirmation(null);
+          }}
         >
           <p className="dialog-description">{confirmation.product.title}</p>
           <p className="helper-text">
-            {confirmation.action === "delete"
-              ? "Se retirará del catálogo de ejemplo. Las conversaciones anteriores conservarán una referencia al producto."
-              : "Dejará de aparecer entre los productos disponibles. Las conversaciones anteriores se conservarán."}
+            {confirmation.action === "deleted"
+              ? "Se retirará de tu lista y del catálogo. Se conservará la referencia para el historial de conversaciones."
+              : "Dejará de aparecer entre los productos disponibles. La venta no se puede reactivar."}
           </p>
+          {error && <Notice error>{error}</Notice>}
           <div className="form-actions">
             <button
               className="button button-outline"
+              disabled={busy}
               onClick={() => setConfirmation(null)}
             >
               Cancelar
             </button>
             <button
-              className={`button ${confirmation.action === "delete" ? "button-danger" : "button-dark"}`}
-              onClick={() => {
-                if (confirmation.action === "delete")
-                  deleteProduct(confirmation.product.id);
-                else changeStatus(confirmation.product.id, "vendida");
-                setFeedback(
-                  confirmation.action === "delete"
-                    ? "Publicación eliminada de la demostración."
-                    : "Producto marcado como vendido en la demostración.",
-                );
-                setConfirmation(null);
-              }}
+              className={`button ${confirmation.action === "deleted" ? "button-danger" : "button-dark"}`}
+              disabled={busy}
+              onClick={() => change(confirmation.product, confirmation.action)}
             >
-              Confirmar{" "}
-              {confirmation.action === "delete" ? "eliminación" : "venta"}
+              {busy
+                ? "Guardando…"
+                : confirmation.action === "deleted"
+                  ? "Confirmar eliminación"
+                  : "Confirmar venta"}
             </button>
           </div>
         </Dialog>

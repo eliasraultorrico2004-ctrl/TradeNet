@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { readFile, writeFile } from "node:fs/promises";
 import { parseEnv } from "node:util";
 import { readSupabaseConfiguration } from "../src/lib/supabase/configuration.ts";
+import { createProductService } from "../src/lib/supabase/products.ts";
 
 let local = {};
 try {
@@ -69,6 +70,31 @@ if (configuration.status !== "ready") {
       throw new Error(
         "El esquema privado debe quedar fuera de la API pública.",
       );
+    const searched = await createProductService(client).catalog(
+      new URLSearchParams({
+        q: "comprobación catálogo",
+        orden: "precio-asc",
+        min: "0",
+        pagina: "1",
+      }),
+    );
+    const anonymousSave = await client.rpc("save_product_details", {
+      p_product_id: "00000000-0000-4000-8000-000000000000",
+      p_title: "Comprobación de permisos",
+      p_description:
+        "Solicitud que debe ser rechazada por los permisos antes de escribir.",
+      p_category_id: "otros",
+      p_city_id: "la-paz",
+      p_price: 1,
+      p_condition: "Usado",
+      p_paths: [],
+      p_status: "borrador",
+      p_expected_updated_at: new Date(0).toISOString(),
+    });
+    if (anonymousSave.error?.code !== "42501")
+      throw new Error(
+        "La operación de guardado no rechazó al visitante como se esperaba.",
+      );
     const report = {
       checkedAt: new Date().toISOString(),
       projectUrl: configuration.url,
@@ -84,11 +110,19 @@ if (configuration.status !== "ready") {
       anonymousMessages: "denied",
       privateSchema: "not-exposed",
       credentialsPrinted: false,
+      catalogSearch: "ok",
+      searchResults: searched.count,
+      anonymousProductSave: "denied",
     };
     console.log(JSON.stringify(report, null, 2));
     if (process.argv.includes("--report"))
       await writeFile(
         new URL("../docs/fase-4-verificacion.json", import.meta.url),
+        JSON.stringify(report, null, 2) + "\n",
+      );
+    if (process.argv.includes("--report-phase6"))
+      await writeFile(
+        new URL("../docs/fase-6-verificacion.json", import.meta.url),
         JSON.stringify(report, null, 2) + "\n",
       );
   } catch (error) {

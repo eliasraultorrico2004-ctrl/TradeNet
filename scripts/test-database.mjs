@@ -1,8 +1,9 @@
 import { PGlite } from "@electric-sql/pglite";
+import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
 import { readFile, readdir } from "node:fs/promises";
 import assert from "node:assert/strict";
 
-const db = new PGlite();
+const db = new PGlite({ extensions: { pg_trgm } });
 let checks = 0;
 const uid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const [seller, buyer, stranger, admin, unconfirmed] = [1, 2, 3, 4, 5].map(uid);
@@ -801,6 +802,284 @@ try {
           )
         ).rows.length,
         0,
+      );
+    },
+  );
+  let atomicProduct;
+  let atomicVersion;
+  let atomicPaths;
+  const atomicSql =
+    "select * from public.save_product_details($1,$2,$3,$4,$5,$6,$7,$8::text[],$9,$10::timestamptz)";
+  const atomicArgs = (paths, status = "activa", version = atomicVersion) => [
+    atomicProduct,
+    "Cámara de prueba",
+    "Una descripción para comprobar el guardado de fotografías.",
+    "tecnologia",
+    "la-paz",
+    123.45,
+    "Usado",
+    paths,
+    status,
+    version,
+  ];
+  await pass(
+    "guardado atómico requiere dueño confirmado y no permite ejecución anónima",
+    async () => {
+      const row = (await as("authenticated", seller, productSql)).rows[0];
+      atomicProduct = row.id;
+      atomicVersion = (
+        await as(
+          "authenticated",
+          seller,
+          "select updated_at from public.products where id=$1",
+          [atomicProduct],
+        )
+      ).rows[0].updated_at;
+      await denied(
+        "anon",
+        null,
+        atomicSql,
+        atomicArgs([], "borrador"),
+        "42501",
+      );
+      await denied(
+        "authenticated",
+        buyer,
+        atomicSql,
+        atomicArgs([], "borrador"),
+        "42501",
+      );
+      await denied(
+        "authenticated",
+        unconfirmed,
+        atomicSql,
+        atomicArgs([], "borrador"),
+        "42501",
+      );
+      atomicPaths = Array.from(
+        { length: 5 },
+        (_, i) => `${seller}/${atomicProduct}/${uid(200 + i)}.png`,
+      );
+      for (const path of atomicPaths)
+        await as(
+          "authenticated",
+          seller,
+          "insert into storage.objects(bucket_id,name) values('product-images',$1)",
+          [path],
+        );
+    },
+  );
+  await pass(
+    "publicación con cinco fotos y búsqueda sin tildes bajo RLS",
+    async () => {
+      const saved = (
+        await as("authenticated", seller, atomicSql, atomicArgs(atomicPaths))
+      ).rows[0];
+      atomicVersion = saved.updated_at;
+      assert.equal(saved.status, "activa");
+      assert.match(saved.search_text, /camara/);
+      assert.equal(
+        scalar(
+          await as(
+            "anon",
+            null,
+            "select count(*) from public.products where search_text ilike '%camara%' and status='activa' and hidden_at is null and deleted_at is null",
+          ),
+        ),
+        1,
+      );
+      await denied(
+        "authenticated",
+        seller,
+        "update public.products set search_text='texto falso' where id=$1",
+        [atomicProduct],
+        "428C9",
+      );
+    },
+  );
+  await pass(
+    "reordenamiento y reemplazo completo de cinco fotos sin perder la imagen final",
+    async () => {
+      atomicPaths.reverse();
+      atomicVersion = (
+        await as("authenticated", seller, atomicSql, atomicArgs(atomicPaths))
+      ).rows[0].updated_at;
+      assert.deepEqual(
+        (
+          await as(
+            "authenticated",
+            seller,
+            "select storage_path from public.product_images where product_id=$1 order by position",
+            [atomicProduct],
+          )
+        ).rows.map((row) => row.storage_path),
+        atomicPaths,
+      );
+      const replacement = Array.from(
+        { length: 5 },
+        (_, i) => `${seller}/${atomicProduct}/${uid(220 + i)}.webp`,
+      );
+      for (const path of replacement)
+        await as(
+          "authenticated",
+          seller,
+          "insert into storage.objects(bucket_id,name) values('product-images',$1)",
+          [path],
+        );
+      atomicVersion = (
+        await as("authenticated", seller, atomicSql, atomicArgs(replacement))
+      ).rows[0].updated_at;
+      atomicPaths = replacement;
+      assert.deepEqual(
+        (
+          await as(
+            "authenticated",
+            seller,
+            "select storage_path from public.product_images where product_id=$1 order by position",
+            [atomicProduct],
+          )
+        ).rows.map((row) => row.storage_path),
+        replacement,
+      );
+    },
+  );
+  await pass(
+    "fallos, fotos inexistentes y versiones antiguas revierten toda la edición",
+    async () => {
+      const before = (
+        await as(
+          "authenticated",
+          seller,
+          "select title,updated_at from public.products where id=$1",
+          [atomicProduct],
+        )
+      ).rows[0];
+      const invalid = atomicArgs([
+        atomicPaths[0],
+        `${seller}/${atomicProduct}/${uid(999)}.png`,
+      ]);
+      invalid[1] = "Título que no debe guardarse";
+      await denied("authenticated", seller, atomicSql, invalid, "23514");
+      await denied(
+        "authenticated",
+        seller,
+        atomicSql,
+        atomicArgs([atomicPaths[0], atomicPaths[0]]),
+        "23514",
+      );
+      await denied("authenticated", seller, atomicSql, atomicArgs([]), "23514");
+      await denied(
+        "authenticated",
+        seller,
+        atomicSql,
+        atomicArgs(atomicPaths, "activa", new Date(0)),
+        "40001",
+      );
+      assert.equal(
+        (
+          await as(
+            "authenticated",
+            seller,
+            "select title from public.products where id=$1",
+            [atomicProduct],
+          )
+        ).rows[0].title,
+        before.title,
+      );
+      assert.deepEqual(
+        (
+          await as(
+            "authenticated",
+            seller,
+            "select storage_path from public.product_images where product_id=$1 order by position",
+            [atomicProduct],
+          )
+        ).rows.map((row) => row.storage_path),
+        atomicPaths,
+      );
+      await denied(
+        "authenticated",
+        seller,
+        "update public.product_images set storage_path=$1 where product_id=$2 and position=0",
+        [`${buyer}/${atomicProduct}/${uid(888)}.png`, atomicProduct],
+        "23514",
+      );
+    },
+  );
+  await pass(
+    "edición conserva ocultamiento administrativo y venta no se reactiva",
+    async () => {
+      await db.query(
+        "update public.products set hidden_at=now(),hidden_reason='Revisión de prueba' where id=$1",
+        [atomicProduct],
+      );
+      atomicVersion = (
+        await as(
+          "authenticated",
+          seller,
+          "select updated_at from public.products where id=$1",
+          [atomicProduct],
+        )
+      ).rows[0].updated_at;
+      atomicVersion = (
+        await as("authenticated", seller, atomicSql, atomicArgs(atomicPaths))
+      ).rows[0].updated_at;
+      assert.equal(
+        scalar(
+          await as(
+            "anon",
+            null,
+            "select count(*) from public.products where id=$1",
+            [atomicProduct],
+          ),
+        ),
+        0,
+      );
+      await db.query(
+        "update public.products set hidden_at=null,hidden_reason=null where id=$1",
+        [atomicProduct],
+      );
+      await as(
+        "authenticated",
+        seller,
+        "update public.products set status='vendida' where id=$1",
+        [atomicProduct],
+      );
+      atomicVersion = (
+        await as(
+          "authenticated",
+          seller,
+          "select updated_at from public.products where id=$1",
+          [atomicProduct],
+        )
+      ).rows[0].updated_at;
+      await denied(
+        "authenticated",
+        seller,
+        atomicSql,
+        atomicArgs(atomicPaths),
+        "23514",
+      );
+      atomicVersion = (
+        await as(
+          "authenticated",
+          seller,
+          atomicSql,
+          atomicArgs([...atomicPaths].reverse(), "vendida"),
+        )
+      ).rows[0].updated_at;
+      await as(
+        "authenticated",
+        seller,
+        "update public.products set deleted_at=now() where id=$1",
+        [atomicProduct],
+      );
+      await denied(
+        "authenticated",
+        seller,
+        atomicSql,
+        atomicArgs(atomicPaths, "vendida"),
+        "42501",
       );
     },
   );

@@ -1,24 +1,26 @@
-import { Link, useSearchParams } from "react-router";
-import { categories } from "../config/market";
-import { cities } from "../data/demo";
-import { usePreview } from "../app/usePreview";
-import { filterProducts } from "../lib/catalog";
+import { Link, Navigate, useSearchParams } from "react-router";
+import { productService, useProductResource } from "../app/useProducts";
 import { Icon } from "../components/Icon";
 import { SearchForm } from "../components/SearchForm";
-import { ProductCard } from "../components/ProductCard";
-import { DataState, EmptyState, PageHeading } from "../components/Ui";
+import {
+  CatalogEmpty,
+  ListingGrid,
+  Pagination,
+  ResourceState,
+} from "../components/Listing";
+import { PageHeading } from "../components/Ui";
 
 export function ExplorePage() {
   const [params, setParams] = useSearchParams();
-  const { products } = usePreview();
-  const results = filterProducts(products, params);
-  const pageSize = 20;
-  const pageCount = Math.max(1, Math.ceil(results.length / pageSize));
-  const rawPage = Number(params.get("pagina") ?? 1);
-  const page = Math.min(
-    pageCount,
-    Math.max(1, Number.isFinite(rawPage) ? Math.floor(rawPage) : 1),
+  const catalog = useProductResource(`catalog:${params}`, () =>
+    productService().catalog(params),
   );
+  const refs = useProductResource("references", () =>
+    productService().references(),
+  );
+  const { categories = [], cities = [] } = refs.data ?? {};
+  const page = catalog.data?.page ?? 1;
+  const pageCount = Math.max(1, Math.ceil((catalog.data?.count ?? 0) / 20));
   const hasFilters = [
     "q",
     "categoria",
@@ -32,6 +34,11 @@ export function ExplorePage() {
     next.set("pagina", String(value));
     setParams(next);
     window.scrollTo(0, 0);
+  }
+  if (catalog.data && page > pageCount) {
+    const next = new URLSearchParams(params);
+    next.set("pagina", String(pageCount));
+    return <Navigate replace to={`/explorar?${next}`} />;
   }
   return (
     <div className="container inner-page">
@@ -79,7 +86,9 @@ export function ExplorePage() {
           >
             <option value="">Toda Bolivia</option>
             {cities.map((city) => (
-              <option key={city}>{city}</option>
+              <option key={city.id} value={city.id}>
+                {city.name}
+              </option>
             ))}
           </select>
         </div>
@@ -130,10 +139,8 @@ export function ExplorePage() {
       </SearchForm>
       <div className="catalog-toolbar">
         <p>
-          <strong>{results.length}</strong>{" "}
-          {results.length === 1
-            ? "producto de ejemplo"
-            : "productos de ejemplo"}
+          <strong>{catalog.data?.count ?? "…"}</strong>{" "}
+          {catalog.data?.count === 1 ? "producto" : "productos"}
           {params.get("q") && <> para «{params.get("q")}»</>}
         </p>
         <div>
@@ -161,51 +168,19 @@ export function ExplorePage() {
           </label>
         </div>
       </div>
-      <DataState
-        emptyTitle="El catálogo está por empezar"
-        emptyDescription="Aquí aparecerán las publicaciones de la comunidad."
-      >
-        {results.length ? (
-          <div className="product-grid">
-            {results
-              .slice((page - 1) * pageSize, page * pageSize)
-              .map((product) => (
-                <ProductCard product={product} key={product.id} />
-              ))}
-          </div>
+      {refs.error && <ResourceState {...refs} loading={false} />}
+      <ResourceState {...catalog} />
+      {catalog.data &&
+        (catalog.data.products.length ? (
+          <ListingGrid products={catalog.data.products} />
         ) : (
-          <EmptyState
-            title="Todavía no encontramos ese hallazgo"
-            description="Prueba otras palabras o amplía tus filtros para descubrir más productos."
-            action={
-              <Link className="button button-dark" to="/explorar">
-                Ver todos los productos
-              </Link>
-            }
-          />
-        )}
-      </DataState>
-      {pageCount > 1 && (
-        <nav className="pagination" aria-label="Páginas del catálogo">
-          <button
-            className="button button-outline"
-            disabled={page <= 1}
-            onClick={() => changePage(page - 1)}
-          >
-            Anterior
-          </button>
-          <span>
-            Página {page} de {pageCount}
-          </span>
-          <button
-            className="button button-outline"
-            disabled={page >= pageCount}
-            onClick={() => changePage(page + 1)}
-          >
-            Siguiente
-          </button>
-        </nav>
-      )}
+          <CatalogEmpty />
+        ))}
+      <Pagination
+        page={page}
+        count={catalog.data?.count ?? 0}
+        change={changePage}
+      />
     </div>
   );
 }

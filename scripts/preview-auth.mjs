@@ -7,10 +7,30 @@ import {
   fixtureKey,
   fixtureOrigin,
 } from "./helpers/auth-fixture.mjs";
+import { createProductFixture } from "./helpers/product-fixture.mjs";
+import { testImage } from "./helpers/test-image.mjs";
 
-const fixture = createAuthFixture();
+const productMode = process.argv.includes("--products");
+const fixture = productMode ? createProductFixture() : createAuthFixture();
+if (productMode) {
+  fixture.addImage(
+    fixture.addProduct({
+      title: "Bicicleta urbana de prueba",
+      description:
+        "Bicicleta urbana cuidada, frenos revisados y asiento regulable.",
+      category_id: "deportes",
+      city_id: "cochabamba",
+      seller_id: fixture.secondUserId,
+      price: 1250,
+    }),
+  );
+  fixture.addImage(
+    fixture.addProduct({ title: "Cámara de prueba con estuche", price: 450 }),
+  );
+}
 const api = createHttpServer(async (request, response) => {
   response.setHeader("Access-Control-Allow-Origin", "http://127.0.0.1:5174");
+  response.setHeader("Access-Control-Expose-Headers", "content-range");
   response.setHeader(
     "Access-Control-Allow-Headers",
     request.headers["access-control-request-headers"] ?? "content-type",
@@ -28,16 +48,12 @@ const api = createHttpServer(async (request, response) => {
   const raw = Buffer.concat(chunks);
   try {
     if (
-      request.url.startsWith("/storage/v1/object/sign/avatars/") &&
+      (request.url.startsWith("/storage/v1/object/sign/avatars/") ||
+        request.url.startsWith("/storage/v1/object/sign/product-images/")) &&
       request.method === "GET"
     ) {
       response.setHeader("Content-Type", "image/png");
-      response.end(
-        Buffer.from(
-          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6tJkAAAAASUVORK5CYII=",
-          "base64",
-        ),
-      );
+      response.end(testImage);
       return;
     }
     const result = await fixture.fetch(`${fixtureOrigin}${request.url}`, {
@@ -48,6 +64,8 @@ const api = createHttpServer(async (request, response) => {
     response.statusCode = result.status;
     response.setHeader("Content-Type", "application/json");
     response.setHeader("X-Supabase-Api-Version", "2024-01-01");
+    if (result.headers.has("content-range"))
+      response.setHeader("Content-Range", result.headers.get("content-range"));
     response.end(await result.text());
   } catch {
     response.writeHead(500).end('{"message":"local fixture failed"}');

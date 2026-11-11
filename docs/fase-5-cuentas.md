@@ -72,7 +72,7 @@ No se deshabilitó la confirmación ni se crearon cuentas remotas de prueba. Tam
 4. Cerrar sesión, ingresar de nuevo y solicitar recuperación; abrir el enlace recibido y elegir una contraseña nueva.
 5. Si el proveedor rechaza el destinatario o no entrega el correo, revisar SMTP, spam y límites en el panel de Supabase. Las credenciales SMTP deben configurarse allí, nunca en variables `VITE_`.
 
-La recepción de estos correos y las escrituras con una cuenta remota real todavía no se han verificado; las operaciones autenticadas se probaron con el SDK y servicios aislados, junto con los permisos SQL de la fase 4.
+En la entrega inicial las operaciones autenticadas se comprobaron con el SDK, servicios aislados y los permisos SQL de la fase 4. Posteriormente, el usuario confirmó que recibió el correo, pudo ingresar y que el nombre y avatar se conservaron después de recargar con su cuenta real. El enlace se abrió inicialmente desde un celular; durante el desarrollo `127.0.0.1` debe abrirse en la computadora que ejecuta Vite. La recuperación real de contraseña sigue pendiente de una prueba con el correo propio.
 
 ## Límite de esta entrega y siguiente fase
 

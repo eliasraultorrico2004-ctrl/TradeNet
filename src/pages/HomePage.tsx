@@ -2,12 +2,17 @@ import { Link } from "react-router";
 import { categories } from "../config/market";
 import { Icon } from "../components/Icon";
 import { SearchForm } from "../components/SearchForm";
-import { usePreview } from "../app/usePreview";
-import { ProductCard } from "../components/ProductCard";
-import { DataState } from "../components/Ui";
+import { productService, useProductResource } from "../app/useProducts";
+import {
+  CatalogEmpty,
+  ListingGrid,
+  ResourceState,
+} from "../components/Listing";
 
 export function HomePage() {
-  const { availableProducts } = usePreview();
+  const recent = useProductResource("home", () =>
+    productService().catalog(new URLSearchParams()),
+  );
   return (
     <div className="container home-page">
       <section className="hero">
@@ -111,16 +116,13 @@ export function HomePage() {
             Ver todos <Icon name="arrow" size={18} />
           </Link>
         </div>
-        <DataState>
-          <div className="product-grid">
-            {availableProducts.slice(0, 4).map((product) => (
-              <ProductCard product={product} key={product.id} />
-            ))}
-          </div>
-        </DataState>
-        <p className="section-footnote">
-          Selección ilustrativa con precios y productos de ejemplo.
-        </p>
+        <ResourceState {...recent} />
+        {recent.data &&
+          (recent.data.products.length ? (
+            <ListingGrid products={recent.data.products.slice(0, 4)} />
+          ) : (
+            <CatalogEmpty />
+          ))}
       </section>
       <section className="start-banner">
         <div>

@@ -220,6 +220,7 @@ export type Database = {
           hidden_reason: string | null;
           id: string;
           price: number;
+          search_text: string | null;
           seller_id: string;
           status: string;
           title: string;
@@ -237,6 +238,7 @@ export type Database = {
           hidden_reason?: string | null;
           id?: string;
           price: number;
+          search_text?: string | null;
           seller_id?: string;
           status?: string;
           title: string;
@@ -254,6 +256,7 @@ export type Database = {
           hidden_reason?: string | null;
           id?: string;
           price?: number;
+          search_text?: string | null;
           seller_id?: string;
           status?: string;
           title?: string;
@@ -371,6 +374,44 @@ export type Database = {
       restore_product: {
         Args: { p_product_id: string; p_reason: string };
         Returns: undefined;
+      };
+      save_product_details: {
+        Args: {
+          p_category_id: string;
+          p_city_id: string;
+          p_condition: string;
+          p_description: string;
+          p_expected_updated_at: string;
+          p_paths: string[];
+          p_price: number;
+          p_product_id: string;
+          p_status: string;
+          p_title: string;
+        };
+        Returns: {
+          category_id: string;
+          city_id: string;
+          condition: string;
+          created_at: string;
+          currency: string;
+          deleted_at: string | null;
+          description: string;
+          hidden_at: string | null;
+          hidden_reason: string | null;
+          id: string;
+          price: number;
+          search_text: string | null;
+          seller_id: string;
+          status: string;
+          title: string;
+          updated_at: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "products";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
       };
     };
     Enums: {

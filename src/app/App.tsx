@@ -1,6 +1,5 @@
 import { useEffect } from "react";
 import { Route, Routes, useLocation, matchPath } from "react-router";
-import { PreviewProvider } from "./PreviewContext";
 import { AuthProvider } from "./AuthProvider";
 import { RequireAuth } from "../components/RequireAuth";
 import { Layout } from "../components/Layout";
@@ -11,9 +10,7 @@ import { ProductPage } from "../pages/ProductPage";
 import { AuthPage, ConfirmationPage } from "../pages/AuthPage";
 import { PublicProfilePage, MyProfilePage } from "../pages/ProfilePage";
 import { PublishPage } from "../pages/PublishPage";
-import { FavoritesPage, ListingsPage } from "../pages/AccountPages";
-import { MessagesPage } from "../pages/MessagesPage";
-import { ModerationPage } from "../pages/ModerationPage";
+import { ListingsPage, UpcomingPage } from "../pages/AccountPages";
 import { NotFoundPage } from "../pages/NotFoundPage";
 
 export function App() {
@@ -61,7 +58,7 @@ export function App() {
       title: "Mi perfil",
       element: (
         <RequireAuth>
-          <AccountLayout real>
+          <AccountLayout>
             <MyProfilePage />
           </AccountLayout>
         </RequireAuth>
@@ -71,52 +68,63 @@ export function App() {
       path: "/mis-publicaciones",
       title: "Mis publicaciones",
       element: (
-        <AccountLayout>
-          <ListingsPage />
-        </AccountLayout>
+        <RequireAuth>
+          <AccountLayout>
+            <ListingsPage />
+          </AccountLayout>
+        </RequireAuth>
       ),
     },
     {
       path: "/publicar",
       title: "Publicar producto",
-      element: <PublishPage key={pathname} />,
+      element: (
+        <RequireAuth>
+          <PublishPage key={pathname} />
+        </RequireAuth>
+      ),
     },
     {
       path: "/productos/:id/editar",
       title: "Editar publicación",
-      element: <PublishPage key={pathname} />,
+      element: (
+        <RequireAuth>
+          <PublishPage key={pathname} />
+        </RequireAuth>
+      ),
     },
     {
       path: "/favoritos",
       title: "Favoritos",
       element: (
-        <AccountLayout>
-          <FavoritesPage />
-        </AccountLayout>
+        <RequireAuth>
+          <AccountLayout>
+            <UpcomingPage kind="favorites" />
+          </AccountLayout>
+        </RequireAuth>
       ),
     },
     {
       path: "/mensajes",
       title: "Mensajes",
       element: (
-        <AccountLayout>
-          <MessagesPage />
-        </AccountLayout>
+        <RequireAuth>
+          <AccountLayout>
+            <UpcomingPage kind="messages" />
+          </AccountLayout>
+        </RequireAuth>
       ),
     },
     {
       path: "/mensajes/:id",
       title: "Conversación",
       element: (
-        <AccountLayout>
-          <MessagesPage />
-        </AccountLayout>
+        <RequireAuth>
+          <AccountLayout>
+            <UpcomingPage kind="messages" />
+          </AccountLayout>
+        </RequireAuth>
       ),
-    },
-    {
-      path: "/admin/reportes",
-      title: "Moderación",
-      element: <ModerationPage />,
     },
   ];
   const title =
@@ -127,16 +135,14 @@ export function App() {
   }, [title]);
   return (
     <AuthProvider>
-      <PreviewProvider>
-        <Routes>
-          <Route element={<Layout />}>
-            {pages.map((page) => (
-              <Route key={page.path} path={page.path} element={page.element} />
-            ))}
-            <Route path="*" element={<NotFoundPage />} />
-          </Route>
-        </Routes>
-      </PreviewProvider>
+      <Routes>
+        <Route element={<Layout />}>
+          {pages.map((page) => (
+            <Route key={page.path} path={page.path} element={page.element} />
+          ))}
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+      </Routes>
     </AuthProvider>
   );
 }
