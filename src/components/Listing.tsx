@@ -6,6 +6,9 @@ import { money } from "../lib/catalog";
 import { useProductImageUrls } from "../app/useProducts";
 import { Icon } from "./Icon";
 import { EmptyState, Notice } from "./Ui";
+import { useAuth } from "../app/useAuth";
+import { useFavoriteSet } from "../app/useSocial";
+import { FavoriteControl } from "./Social";
 
 export function ListingImage({
   src,
@@ -51,6 +54,8 @@ export function ListingImage({
 }
 
 export function ListingGrid({ products }: { products: Listing[] }) {
+  const { session } = useAuth();
+  const favorites = useFavoriteSet(products.map((product) => product.id));
   const { urls, reload } = useProductImageUrls(
     products.flatMap((product) =>
       sortedImages(product)
@@ -73,6 +78,13 @@ export function ListingGrid({ products }: { products: Listing[] }) {
               />
             </Link>
             <span className="condition-tag">{product.condition}</span>
+            <FavoriteControl
+              key={session?.user.id ?? "visitor"}
+              compact
+              id={product.id}
+              saved={favorites.data?.includes(product.id) ?? false}
+              loading={!!session && !favorites.data}
+            />
           </div>
           <div className="product-card-body">
             <p className="product-price">{money(product.price)}</p>
@@ -86,6 +98,14 @@ export function ListingGrid({ products }: { products: Listing[] }) {
           </div>
         </article>
       ))}
+      {session && favorites.error && (
+        <Notice error>
+          No pudimos actualizar tus favoritos.{" "}
+          <button className="subtle-button" onClick={favorites.reload}>
+            Reintentar
+          </button>
+        </Notice>
+      )}
       <button
         type="button"
         className="subtle-button image-refresh"

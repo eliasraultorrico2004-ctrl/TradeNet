@@ -103,6 +103,14 @@ export function createAuthFixture() {
     requests.push({ url, method, body, headers });
     const id = getIdentity(headers);
     const user = users.get(id);
+    if (url.pathname === "/rest/v1/rpc/account_safety_status") return reply({suspended:false,admin:false});
+    if (url.pathname === "/rest/v1/rpc/contact_status") return reply(true);
+    if (url.pathname === "/rest/v1/user_blocks") return reply([]);
+    if (url.pathname === "/functions/v1/process-image" && body instanceof FormData && body.get("bucket")==="avatars") {
+      if(failure.upload || !user?.email_confirmed_at) return denied();
+      const path=`${id}/${crypto.randomUUID()}.webp`;
+      files.add(path); return reply({path,bytes:100,contentType:"image/webp"});
+    }
     if (url.pathname === "/auth/v1/signup") {
       return reply({
         id: crypto.randomUUID(),

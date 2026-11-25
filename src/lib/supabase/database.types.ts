@@ -15,6 +15,15 @@ export type Database = {
   };
   public: {
     Tables: {
+      user_blocks: {
+        Row:{blocker_id:string;blocked_id:string;created_at:string};
+        Insert:{blocked_id:string};
+        Update:{blocked_id?:string}; Relationships:[];
+      };
+      safety_reports: {
+        Row:{id:string;reporter_id:string;target_type:string;target_id:string;subject_id:string;reason:string;detail:string;evidence:Json;status:string;created_at:string;reviewed_at:string|null};
+        Insert:never; Update:never; Relationships:[];
+      };
       categories: {
         Row: {
           id: string;
@@ -139,6 +148,7 @@ export type Database = {
       messages: {
         Row: {
           body: string;
+          client_nonce: string;
           conversation_id: string;
           created_at: string;
           id: string;
@@ -146,6 +156,7 @@ export type Database = {
         };
         Insert: {
           body: string;
+          client_nonce?: string;
           conversation_id: string;
           created_at?: string;
           id?: string;
@@ -153,6 +164,7 @@ export type Database = {
         };
         Update: {
           body?: string;
+          client_nonce?: string;
           conversation_id?: string;
           created_at?: string;
           id?: string;
@@ -363,6 +375,36 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      account_safety_status:{Args:Record<string,never>;Returns:Json};
+      safety_admin_overview:{Args:Record<string,never>;Returns:Json};
+      image_usage:{Args:Record<string,never>;Returns:Json};
+      contact_status:{Args:{p_other:string};Returns:boolean};
+      submit_safety_report:{Args:{p_type:string;p_target:string;p_reason:string;p_detail:string};Returns:string};
+      restrict_account:{Args:{p_user:string;p_suspend:boolean;p_reason:string};Returns:undefined};
+      resolve_safety_report:{Args:{p_report:string;p_action:string;p_reason:string};Returns:undefined};
+      list_conversation_messages: {
+        Args: {
+          p_conversation_id: string;
+          p_cursor_at?: string;
+          p_cursor_id?: string;
+          p_direction?: string;
+          p_limit?: number;
+        };
+        Returns: {
+          body: string;
+          client_nonce: string;
+          conversation_id: string;
+          created_at: string;
+          id: string;
+          sender_id: string;
+        }[];
+        SetofOptions: {
+          from: "*";
+          to: "messages";
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
       moderate_report: {
         Args: { p_action: string; p_reason: string; p_report_id: string };
         Returns: undefined;

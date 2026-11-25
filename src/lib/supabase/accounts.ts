@@ -10,11 +10,13 @@ export function createAccountService(client: SupabaseClient<Database>) {
       name: string,
       origin: string,
       next: string,
+      captchaToken?: string,
     ) {
       const result = await client.auth.signUp({
         email: email.trim(),
         password,
         options: {
+          captchaToken,
           data: { display_name: validateName(name) },
           emailRedirectTo: authRedirect(origin, false, next),
         },
@@ -22,25 +24,35 @@ export function createAccountService(client: SupabaseClient<Database>) {
       if (result.error) throw result.error;
       return result.data;
     },
-    async login(email: string, password: string) {
+    async login(email: string, password: string, captchaToken?: string) {
       const result = await client.auth.signInWithPassword({
         email: email.trim(),
         password,
+        options: { captchaToken },
       });
       if (result.error) throw result.error;
       return result.data;
     },
-    async recover(email: string, origin: string) {
+    async recover(email: string, origin: string, captchaToken?: string) {
       const result = await client.auth.resetPasswordForEmail(email.trim(), {
         redirectTo: authRedirect(origin, true),
+        captchaToken,
       });
       if (result.error) throw result.error;
     },
-    async resendConfirmation(email: string, origin: string, next: string) {
+    async resendConfirmation(
+      email: string,
+      origin: string,
+      next: string,
+      captchaToken?: string,
+    ) {
       const result = await client.auth.resend({
         type: "signup",
         email: email.trim(),
-        options: { emailRedirectTo: authRedirect(origin, false, next) },
+        options: {
+          emailRedirectTo: authRedirect(origin, false, next),
+          captchaToken,
+        },
       });
       if (result.error) throw result.error;
     },

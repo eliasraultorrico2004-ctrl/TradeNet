@@ -4,9 +4,11 @@ Marketplace web en español, desarrollado en este repositorio desde VS Code con 
 
 ## Estado del proyecto
 
-La **fase 6: publicaciones y catálogo reales** ya está implementada. Las cuentas, perfiles, publicaciones y fotos usan Supabase. Se pueden guardar borradores, publicar, editar, pausar, reactivar, marcar vendidos y eliminar artículos, además de buscar y filtrar el catálogo público.
+La **fase 7: favoritos y mensajería** ya está implementada. Las cuentas, perfiles, publicaciones, fotos, favoritos y conversaciones usan Supabase. Se pueden guardar productos y conversar con su vendedor, con historial privado y actualización automática cada cinco segundos mientras la pestaña esté visible.
 
-El usuario ya verificó el registro por correo, la confirmación, el ingreso y la persistencia del nombre y avatar con su cuenta real. Las operaciones de publicaciones se comprobaron con PostgreSQL y el SDK en un entorno aislado; la búsqueda y los permisos de la API también se verificaron en el proyecto remoto. No se cargaron productos ficticios en Supabase. Favoritos, chat y moderación de la interfaz corresponden a las fases siguientes.
+La entrega de seguridad del 20 de noviembre añade reportes reales de publicaciones y mensajes, bloqueo de contactos, suspensión y restauración administrativa con auditoría, y procesamiento de imágenes en una Edge Function. Las fotos nuevas se convierten a WebP sin metadatos, con cuota de 100 archivos o 100 MiB por cuenta; las cargas directas quedan denegadas. CAPTCHA está integrado en los formularios pero **su activación real está pendiente de crear el widget de Cloudflare Turnstile y configurar sus claves**. Consulta [la configuración y las pruebas de seguridad](docs/fase-8-seguridad.md).
+
+El usuario ya verificó el registro por correo, la confirmación, el ingreso y la persistencia del nombre y avatar con su cuenta real. Los recorridos de favoritos y chat se comprobaron con dos cuentas sintéticas locales; los permisos y la migración también se verificaron en el proyecto remoto. No se crearon cuentas, productos ni mensajes de prueba en Supabase. La revisión integral y la publicación con dominio definitivo siguen pendientes de la fase 8.
 
 La primera versión permitirá explorar productos físicos nuevos y usados, crear una cuenta, publicar artículos y conversar con vendedores para acordar una compra. El lanzamiento será en **Bolivia**, con precios en **bolivianos (BOB)**.
 
@@ -54,20 +56,25 @@ npm run test:db
 npm run test:config
 npm run test:auth
 npm run test:products
+npm run test:social
+npm run test:security
+npm run security:check
 npm run supabase:check
 ```
 
 `build` comprueba los tipos y genera `dist/`. `preview` permite revisar esa compilación localmente. Al alojar la aplicación, el servidor debe redirigir las rutas de la aplicación hacia `index.html`, para que funcionen al abrir enlaces directos o recargar.
 
-`test:db` comprueba las migraciones y permisos en PostgreSQL en memoria, sin tocar el proyecto remoto. `test:config` valida la configuración pública. `test:auth` y `test:products` usan el SDK real contra respuestas HTTP locales simuladas. `supabase:check` consulta la API real, la configuración pública de Auth, la búsqueda y el rechazo de guardado anónimo; no crea productos ni imprime claves.
+`test:db` comprueba las migraciones y permisos en PostgreSQL en memoria, sin tocar el proyecto remoto. `test:config` valida la configuración pública. `test:auth`, `test:products` y `test:social` usan el SDK real contra respuestas HTTP locales simuladas. `supabase:check` consulta la API real, la configuración pública de Auth, la búsqueda y el rechazo de acceso anónimo a favoritos e historial; no crea productos ni envía mensajes o imprime claves.
 
 Para repetir la revisión visual aislada: `npm.cmd run test:products:preview`. Abre `http://127.0.0.1:5174` y usa `ana@example.test` o `beto@example.test`, con contraseña `Prueba-12345`. Son identidades y productos sintéticos exclusivos de ese proceso; se reinician al detenerlo con Ctrl+C. No se envían correos ni se accede al Supabase remoto. El comando normal `npm.cmd run dev` utiliza las credenciales reales de `.env.local`.
+
+Para probar favoritos y chat sin datos reales: `npm.cmd run test:social:preview`. Usa Ana en `http://127.0.0.1:5174` y Beto en `http://127.0.0.1:5175`, con los correos y contraseña anteriores. Los puertos separan sus sesiones y comparten únicamente la base sintética del proceso. Incluye una conversación con 65 mensajes y un favorito retirado. Los mensajes se descartan al detenerlo.
 
 ## Estructura
 
 ```text
 src/
-  app/          Rutas, sesiones, perfiles y consultas de publicaciones
+  app/          Rutas, sesiones, perfiles, favoritos e historial de mensajes
   components/   Navegación, productos, formularios y estados compartidos
   config/       Mercado boliviano y categorías iniciales
   data/         Referencias antiguas de la demostración, fuera de las rutas actuales
@@ -92,7 +99,10 @@ docs/           Alcance y registro de las fases
 - Borradores persistentes, publicación con 1 a 5 fotos, elección de portada y edición atómica de datos y fotos. Una edición antigua se rechaza si la publicación cambió en otra ventana.
 - Pausa, reactivación, venta definitiva y eliminación lógica con confirmación; los cambios se conservan al recargar.
 - Perfil público del vendedor con sus artículos activos, sin correo ni conversaciones privadas.
-- Estados reales de carga, vacío, error y reintento. Las rutas de favoritos y mensajes anuncian su próxima disponibilidad; la moderación ficticia se retiró de las rutas públicas.
+- Favoritos privados desde las tarjetas y el detalle, sin duplicados y con páginas de 20 artículos. Los productos retirados muestran un aviso genérico y se pueden quitar.
+- Una conversación por comprador y producto, acceso limitado a los dos participantes, mensajes de hasta 2.000 caracteres, fechas e historial en páginas de 50. Se conserva la conversación después de pausar, vender o retirar el producto.
+- Reintentos de envío con identificador único para evitar duplicados, texto conservado ante errores y refresco automático cada cinco segundos. No hay adjuntos, indicadores de escritura ni notificaciones fuera del chat en esta versión.
+- Estados reales de carga, vacío, error y reintento. Al cerrar sesión se retiran las vistas privadas y sus consultas.
 - Configuración centralizada para Bolivia, BOB y productos nuevos y usados.
 
 **Las cuentas y los perfiles guardan datos reales.** Usa un correo que controles en `/registro`. Supabase conserva las credenciales y la aplicación almacena la sesión mediante su SDK; la contraseña no se guarda en el estado de la aplicación. Los perfiles se guardan en `profiles` y sus imágenes en el bucket privado `avatars`, con enlaces de lectura temporales.
@@ -101,6 +111,8 @@ docs/           Alcance y registro de las fases
 
 Los archivos usan un bucket privado y enlaces temporales renovables. La eliminación es lógica para conservar las referencias del historial; no borra físicamente las fotos vinculadas. La limpieza automática de archivos abandonados queda pendiente del mantenimiento previo al lanzamiento.
 
+Las imágenes nuevas pasan por `process-image`, desplegada con autenticación obligatoria. La función valida los bytes y dimensiones, ajusta la orientación, limita el lado mayor a 1.600 px (512 px para avatar), retira metadatos y convierte a WebP. Los archivos anteriores conservan sus referencias y su contenido original. `/seguridad` muestra la cuota y permite administrar bloqueos. `/admin/reportes` requiere un permiso de administración comprobado también en PostgreSQL.
+
 Si el correo de confirmación no llega, revisa spam, los límites y la configuración de SMTP en Supabase. El servicio de correo predeterminado tiene restricciones; la aplicación muestra un aviso si una dirección no está autorizada. Consulta [la guía oficial de SMTP](https://supabase.com/docs/guides/auth/auth-smtp).
 
-Los detalles de las entregas están en [fase 2](docs/fase-2-base.md), [fase 3](docs/fase-3-interfaz.md), [fase 4](docs/fase-4-supabase.md), [fase 5](docs/fase-5-cuentas.md) y [fase 6](docs/fase-6-publicaciones.md). La siguiente fase conectará los favoritos y la mensajería.
+Los detalles de las entregas están en [fase 2](docs/fase-2-base.md), [fase 3](docs/fase-3-interfaz.md), [fase 4](docs/fase-4-supabase.md), [fase 5](docs/fase-5-cuentas.md), [fase 6](docs/fase-6-publicaciones.md) y [fase 7](docs/fase-7-favoritos-mensajes.md). La siguiente fase abordará la moderación, la revisión final y la publicación.

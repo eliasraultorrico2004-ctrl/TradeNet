@@ -13,6 +13,9 @@ import { statusLabels } from "../lib/supabase/products";
 import type { Listing } from "../lib/supabase/products";
 import { Avatar, EmptyState, Notice } from "../components/Ui";
 import { Icon } from "../components/Icon";
+import { ProductSocial } from "../components/Social";
+import { ReportControl } from "../components/Safety";
+import { availableProduct } from "../lib/supabase/social";
 import {
   ListingGrid,
   ListingImage,
@@ -145,10 +148,14 @@ function ProductDetail({ product }: { product: Listing }) {
               Editar mi publicación
             </Link>
           )}
-          <p className="contact-note">
-            Los favoritos y el chat entre comprador y vendedor estarán
-            disponibles en la siguiente fase.
-          </p>
+          <ProductSocial
+            key={session?.user.id ?? "visitor"}
+            id={product.id}
+            own={own}
+            available={availableProduct(product)}
+            sellerId={product.seller_id}
+          />
+          {!own&&<ReportControl type="product" id={product.id}/>}
         </section>
       </div>
       <section className="description-section">

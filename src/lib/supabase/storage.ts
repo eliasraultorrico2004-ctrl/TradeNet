@@ -1,4 +1,5 @@
 import { getSupabase } from "./client";
+import { uploadProcessedImage } from "./image-upload";
 
 export const storageBuckets = {
   products: "product-images",
@@ -29,15 +30,7 @@ export async function uploadProductImage(
   const identity = await client.auth.getUser();
   if (identity.error || !identity.data.user)
     throw new Error("Inicia sesión antes de subir una foto.");
-  const path = `${identity.data.user.id}/${productId}/${crypto.randomUUID()}.${extensions[file.type]}`;
-  const uploaded = await client.storage
-    .from(storageBuckets.products)
-    .upload(path, file, {
-      contentType: file.type,
-      cacheControl: "60",
-      upsert: false,
-    });
-  if (uploaded.error) throw uploaded.error;
+  const path = await uploadProcessedImage(client,"product-images",file,productId);
   const image = await client
     .from("product_images")
     .insert({ product_id: productId, storage_path: path, position })

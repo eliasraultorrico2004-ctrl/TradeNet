@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "./database.types";
+import { uploadProcessedImage, ImageUploadError } from "./image-upload.ts";
 
 export type ProductRow = Database["public"]["Tables"]["products"]["Row"];
 export type ProductImage =
@@ -51,7 +52,7 @@ export const normalizeSearch = (value: string) =>
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
-const selectListing =
+export const selectListing =
   "*,product_images(id,storage_path,position),categories(name),cities(name),profiles!products_seller_id_fkey(id,display_name,avatar_path)";
 const extensions: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -61,7 +62,7 @@ const extensions: Record<string, string> = {
 
 export class ListingError extends Error {}
 export function listingError(error: unknown) {
-  if (error instanceof ListingError) return error.message;
+  if (error instanceof ListingError || error instanceof ImageUploadError) return error.message;
   const code =
     error && typeof error === "object" && "code" in error
       ? String(error.code)
@@ -278,15 +279,7 @@ export function createProductService(client: SupabaseClient<Database>) {
       try {
         for (const photo of photos) {
           if (photo.file) {
-            const path = `${user.id}/${product.id}/${crypto.randomUUID()}.${extensions[photo.file.type]}`;
-            const result = await client.storage
-              .from("product-images")
-              .upload(path, photo.file, {
-                upsert: false,
-                contentType: photo.file.type,
-                cacheControl: "60",
-              });
-            if (result.error) throw result.error;
+            const path = await uploadProcessedImage(client,"product-images",photo.file,product.id);
             uploaded.push(path);
             paths.push(path);
           } else if (photo.storagePath) paths.push(photo.storagePath);

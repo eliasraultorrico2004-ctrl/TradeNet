@@ -8,10 +8,18 @@ import {
   fixtureOrigin,
 } from "./helpers/auth-fixture.mjs";
 import { createProductFixture } from "./helpers/product-fixture.mjs";
+import { createSocialFixture } from "./helpers/social-fixture.mjs";
 import { testImage } from "./helpers/test-image.mjs";
+import { createSafetyFixture } from "./helpers/safety-fixture.mjs";
 
-const productMode = process.argv.includes("--products");
-const fixture = productMode ? createProductFixture() : createAuthFixture();
+const securityMode = process.argv.includes("--security");
+const socialMode = securityMode || process.argv.includes("--social");
+const productMode = socialMode || process.argv.includes("--products");
+const fixture = securityMode ? createSafetyFixture() : socialMode
+  ? createSocialFixture()
+  : productMode
+    ? createProductFixture()
+    : createAuthFixture();
 if (productMode) {
   fixture.addImage(
     fixture.addProduct({
@@ -28,8 +36,31 @@ if (productMode) {
     fixture.addProduct({ title: "Cámara de prueba con estuche", price: 450 }),
   );
 }
+if (socialMode) {
+  const camera = [...fixture.products.values()].find(
+    (p) => p.seller_id === fixture.firstUserId,
+  );
+  const history = fixture.addConversation(camera, fixture.secondUserId);
+  for (let i = 0; i < 65; i++)
+    fixture.addMessage(history, {
+      body: `Mensaje del historial ${i + 1}`,
+      sender_id: i % 2 ? fixture.firstUserId : fixture.secondUserId,
+    });
+  const retired = fixture.addProduct({
+    title: "Artículo retirado de prueba",
+    seller_id: fixture.secondUserId,
+    hidden_at: new Date().toISOString(),
+  });
+  fixture.favorites.set(`${fixture.firstUserId}:${retired.id}`, {
+    user_id: fixture.firstUserId,
+    product_id: retired.id,
+    created_at: new Date().toISOString(),
+  });
+}
 const api = createHttpServer(async (request, response) => {
-  response.setHeader("Access-Control-Allow-Origin", "http://127.0.0.1:5174");
+  const origins = ["http://127.0.0.1:5174", "http://127.0.0.1:5175"];
+  if (origins.includes(request.headers.origin))
+    response.setHeader("Access-Control-Allow-Origin", request.headers.origin);
   response.setHeader("Access-Control-Expose-Headers", "content-range");
   response.setHeader(
     "Access-Control-Allow-Headers",
@@ -56,10 +87,13 @@ const api = createHttpServer(async (request, response) => {
       response.end(testImage);
       return;
     }
+    const body = request.headers["content-type"]?.startsWith("multipart/form-data")
+      ? await new Response(raw,{headers:{"content-type":request.headers["content-type"]}}).formData()
+      : raw.length ? raw.toString() : undefined;
     const result = await fixture.fetch(`${fixtureOrigin}${request.url}`, {
       method: request.method,
       headers: request.headers,
-      body: raw.length ? raw.toString() : undefined,
+      body,
     });
     response.statusCode = result.status;
     response.setHeader("Content-Type", "application/json");
@@ -74,15 +108,28 @@ const api = createHttpServer(async (request, response) => {
 await new Promise((resolve) => api.listen(54322, "127.0.0.1", resolve));
 process.env.VITE_SUPABASE_URL = fixtureOrigin;
 process.env.VITE_SUPABASE_PUBLISHABLE_KEY = fixtureKey;
+process.env.VITE_TURNSTILE_SITE_KEY = "";
 const vite = await createViteServer({
   cacheDir: ".npm-cache/vite-auth-fixture",
   server: { host: "127.0.0.1", port: 5174, strictPort: true },
 });
 await vite.listen();
+const peer = socialMode
+  ? await createViteServer({
+      cacheDir: ".npm-cache/vite-social-peer",
+      server: { host: "127.0.0.1", port: 5175, strictPort: true },
+    })
+  : null;
+if (peer) await peer.listen();
 console.log(
   "Prueba local aislada: http://127.0.0.1:5174 — ana@example.test / Prueba-12345. No se envían correos ni se modifica Supabase.",
 );
+if (peer)
+  console.log(
+    "Segunda cuenta aislada: http://127.0.0.1:5175 — beto@example.test / Prueba-12345. Ambas ventanas comparten solo los datos sintéticos de este proceso.",
+  );
 async function stop() {
+  if (peer) await peer.close();
   await vite.close();
   api.closeAllConnections();
   await new Promise((resolve) => api.close(resolve));

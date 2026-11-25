@@ -11,6 +11,7 @@ import {
 } from "../lib/supabase/auth-helpers";
 import { Icon } from "../components/Icon";
 import { Notice } from "../components/Ui";
+import { Captcha, captchaSiteKey } from "../components/Captcha";
 
 type AuthKind = "login" | "register" | "recover" | "password";
 const copy = {
@@ -43,6 +44,8 @@ export function AuthPage({ kind }: { kind: AuthKind }) {
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaRevision, setCaptchaRevision] = useState(0);
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const text = copy[kind];
@@ -84,6 +87,9 @@ export function AuthPage({ kind }: { kind: AuthKind }) {
       }
     }
     if (isPassword && !passwordAllowed) return;
+    if (!isPassword && captchaSiteKey && !captchaToken) {
+      setError(true); setNotice("Completa la verificación de seguridad antes de continuar."); return;
+    }
     setBusy(true);
     setNotice("");
     setError(false);
@@ -91,7 +97,7 @@ export function AuthPage({ kind }: { kind: AuthKind }) {
       const accounts = createAccountService(getSupabase());
       const email = String(fields.get("email") ?? "");
       if (resend) {
-        await accounts.resendConfirmation(email, window.location.origin, next);
+        await accounts.resendConfirmation(email, window.location.origin, next, captchaToken || undefined);
         setNotice(
           "Si tu cuenta necesita confirmación, recibirás un nuevo enlace. Revisa también la carpeta de correo no deseado.",
         );
@@ -102,6 +108,7 @@ export function AuthPage({ kind }: { kind: AuthKind }) {
           String(fields.get("name")),
           window.location.origin,
           next,
+          captchaToken || undefined,
         );
         if (data.session) navigate(next, { replace: true });
         else {
@@ -111,11 +118,11 @@ export function AuthPage({ kind }: { kind: AuthKind }) {
           );
         }
       } else if (kind === "login") {
-        await accounts.login(email, password);
+        await accounts.login(email, password, captchaToken || undefined);
         auth.clearCallbackError();
         navigate(next, { replace: true });
       } else if (kind === "recover") {
-        await accounts.recover(email, window.location.origin);
+        await accounts.recover(email, window.location.origin, captchaToken || undefined);
         setSent(true);
         setNotice(
           "Si existe una cuenta con ese correo, recibirás un enlace para elegir una nueva contraseña. Revisa también el correo no deseado.",
@@ -135,6 +142,7 @@ export function AuthPage({ kind }: { kind: AuthKind }) {
       setError(true);
       setNotice(authErrorMessage(cause));
     } finally {
+      setCaptchaToken(""); setCaptchaRevision((value) => value + 1);
       setBusy(false);
     }
   }
@@ -294,7 +302,8 @@ export function AuthPage({ kind }: { kind: AuthKind }) {
                   Olvidé mi contraseña
                 </Link>
               )}
-              <button className="button button-dark full-width" type="submit">
+              {!isPassword && <Captcha onToken={setCaptchaToken} revision={captchaRevision} />}
+              <button className="button button-dark full-width" type="submit" disabled={!isPassword && !!captchaSiteKey && !captchaToken}>
                 {busy ? "Procesando…" : text.button}
                 <Icon name="arrow" size={18} />
               </button>

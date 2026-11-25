@@ -3,9 +3,15 @@ import type { ReactNode } from "react";
 import { useAuth } from "../app/useAuth";
 import { useAvatarUrl, useRemoteProfile } from "../app/useRemoteProfile";
 import { Avatar } from "./Ui";
+import { useSocialQuery } from "../app/useSocial";
+import { safetyService } from "../app/useSafety";
 
 export function AccountLayout({ children }: { children: ReactNode }) {
   const { session } = useAuth();
+  const safety = useSocialQuery(
+    "account-navigation",
+    () => safetyService().status(),
+  );
   const remote = useRemoteProfile(session?.user.id);
   const avatar = useAvatarUrl(remote.profile?.avatar_path);
   const name = remote.profile?.display_name ?? "Tu cuenta";
@@ -22,8 +28,12 @@ export function AccountLayout({ children }: { children: ReactNode }) {
         <nav aria-label="Espacio personal">
           <NavLink to="/mi-perfil">Mi perfil</NavLink>
           <NavLink to="/mis-publicaciones">Mis publicaciones</NavLink>
-          <NavLink to="/favoritos">Favoritos · Próximamente</NavLink>
-          <NavLink to="/mensajes">Mensajes · Próximamente</NavLink>
+          <NavLink to="/favoritos">Favoritos</NavLink>
+          <NavLink to="/mensajes">Mensajes</NavLink>
+          <NavLink to="/seguridad">Seguridad</NavLink>
+          {safety.data?.admin && (
+            <NavLink to="/admin/reportes">Moderación</NavLink>
+          )}
         </nav>
         <div className="sidebar-tip">
           <strong>Dale una nueva historia.</strong>

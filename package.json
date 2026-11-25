@@ -17,6 +17,11 @@
     "test:auth": "node --test scripts/test-auth.mjs",
     "test:products": "node --test scripts/test-products.mjs",
     "test:products:preview": "node scripts/preview-auth.mjs --products",
+    "test:social": "node --test scripts/test-social.mjs",
+    "test:security": "node --test scripts/test-security.mjs scripts/test-image-security.mjs",
+    "test:security:preview": "node scripts/preview-auth.mjs --security",
+    "security:check": "node scripts/check-security.mjs",
+    "test:social:preview": "node scripts/preview-auth.mjs --social",
     "supabase:check": "node scripts/check-supabase.mjs"
   },
   "dependencies": {
@@ -27,6 +32,7 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.13",
+    "@imagemagick/magick-wasm": "0.0.46",
     "@types/node": "^24.0.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",

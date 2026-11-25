@@ -67,8 +67,9 @@ export function Layout() {
                 <span className="menu-caption">CUENTA TRADENET</span>
                 <Link to="/mi-perfil">Mi perfil</Link>
                 <Link to="/mis-publicaciones">Mis publicaciones</Link>
-                <Link to="/favoritos">Favoritos · Próximamente</Link>
-                <Link to="/mensajes">Mensajes · Próximamente</Link>
+                <Link to="/favoritos">Favoritos</Link>
+                <Link to="/mensajes">Mensajes</Link>
+                <Link to="/seguridad">Seguridad</Link>
                 {auth.session && (
                   <button
                     disabled={signingOut}

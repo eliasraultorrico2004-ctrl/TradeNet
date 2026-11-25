@@ -10,12 +10,17 @@ import { ProductPage } from "../pages/ProductPage";
 import { AuthPage, ConfirmationPage } from "../pages/AuthPage";
 import { PublicProfilePage, MyProfilePage } from "../pages/ProfilePage";
 import { PublishPage } from "../pages/PublishPage";
-import { ListingsPage, UpcomingPage } from "../pages/AccountPages";
+import { ListingsPage } from "../pages/AccountPages";
+import { FavoritesPage } from "../pages/FavoritesPage";
+import { MessagesPage } from "../pages/MessagesPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
+import { BlocksPage, SafetyAdminPage } from "../pages/SafetyPages";
 
 export function App() {
   const { pathname } = useLocation();
   const pages = [
+    {path:"/seguridad",title:"Seguridad",element:<RequireAuth><AccountLayout><BlocksPage/></AccountLayout></RequireAuth>},
+    {path:"/admin/reportes",title:"Moderación",element:<RequireAuth><SafetyAdminPage/></RequireAuth>},
     {
       path: "/confirmar-correo",
       title: "Confirmar correo",
@@ -99,7 +104,7 @@ export function App() {
       element: (
         <RequireAuth>
           <AccountLayout>
-            <UpcomingPage kind="favorites" />
+            <FavoritesPage />
           </AccountLayout>
         </RequireAuth>
       ),
@@ -110,7 +115,7 @@ export function App() {
       element: (
         <RequireAuth>
           <AccountLayout>
-            <UpcomingPage kind="messages" />
+            <MessagesPage />
           </AccountLayout>
         </RequireAuth>
       ),
@@ -121,7 +126,7 @@ export function App() {
       element: (
         <RequireAuth>
           <AccountLayout>
-            <UpcomingPage kind="messages" />
+            <MessagesPage />
           </AccountLayout>
         </RequireAuth>
       ),

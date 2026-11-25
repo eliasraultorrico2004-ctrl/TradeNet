@@ -10,6 +10,7 @@ import { validateName } from "../lib/supabase/auth-helpers";
 import { readImage } from "../lib/images";
 import { Avatar, EmptyState, Notice, PageHeading } from "../components/Ui";
 import { productService, useProductResource } from "../app/useProducts";
+import { BlockControl } from "../components/Safety";
 import {
   CatalogEmpty,
   ListingGrid,
@@ -102,6 +103,7 @@ function RealPublicProfile({ id }: { id: string }) {
             </div>
           </div>
           <SellerCatalog id={id} />
+          <BlockControl id={id}/>
         </>
       ) : (
         <EmptyState

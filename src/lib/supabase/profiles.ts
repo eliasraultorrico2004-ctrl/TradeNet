@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "./database.types";
 import { validateName } from "./auth-helpers.ts";
+import { uploadProcessedImage } from "./image-upload.ts";
 
 export type RemoteProfile = Database["public"]["Tables"]["profiles"]["Row"];
 export const isProfileId = (id: string) =>
@@ -49,15 +50,7 @@ export function createProfileService(client: SupabaseClient<Database>) {
       let path = previous.avatar_path;
       let uploaded: string | null = null;
       if (avatar) {
-        path = `${user.id}/${crypto.randomUUID()}.${imageExtensions[avatar.type]}`;
-        const result = await client.storage
-          .from("avatars")
-          .upload(path, avatar, {
-            upsert: false,
-            contentType: avatar.type,
-            cacheControl: "60",
-          });
-        if (result.error) throw result.error;
+        path = await uploadProcessedImage(client,"avatars",avatar);
         uploaded = path;
       } else if (avatar === null) path = null;
       const result = await client

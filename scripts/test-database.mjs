@@ -2,6 +2,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
 import { readFile, readdir } from "node:fs/promises";
 import assert from "node:assert/strict";
+import { runSecurityTests } from "./helpers/security-database.mjs";
 
 const db = new PGlite({ extensions: { pg_trgm } });
 let checks = 0;
@@ -39,7 +40,7 @@ try {
   );
   const dir = new URL("../supabase/migrations/", import.meta.url);
   for (const file of (await readdir(dir))
-    .filter((f) => f.endsWith(".sql"))
+    .filter((f) => f.endsWith(".sql") && !f.includes("processed_image_uploads"))
     .sort())
     await db.exec(await readFile(new URL(file, dir), "utf8"));
   for (const user of [seller, buyer, stranger, admin, unconfirmed])
@@ -128,7 +129,7 @@ try {
     const tables = await db.query(
       "select relname,relrowsecurity from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r'",
     );
-    assert.equal(tables.rows.length, 9);
+    assert.equal(tables.rows.length, 11);
     assert(tables.rows.every((t) => t.relrowsecurity));
   });
   await pass("metadatos de usuario no conceden administración", async () => {
@@ -1083,8 +1084,162 @@ try {
       );
     },
   );
+  await pass(
+    "envíos con nonce único conservan remitente y fecha del servidor",
+    async () => {
+      const nonce = uid(9901);
+      const sql =
+        "insert into public.messages(conversation_id,body,client_nonce) values($1,$2,$3) returning *";
+      const row = (
+        await as("authenticated", buyer, sql, [
+          conversation,
+          "Reintento seguro",
+          nonce,
+        ])
+      ).rows[0];
+      assert.equal(row.sender_id, buyer);
+      assert.equal(row.client_nonce, nonce);
+      for (const body of ["\t\r\n", "x".repeat(2000) + " "])
+        await denied(
+          "authenticated",
+          buyer,
+          sql,
+          [conversation, body, uid(9902)],
+          "23514",
+        );
+      assert.equal(
+        (
+          await as("authenticated", buyer, sql, [
+            conversation,
+            "x".repeat(2000),
+            uid(9903),
+          ])
+        ).rows[0].body.length,
+        2000,
+      );
+      await denied(
+        "authenticated",
+        buyer,
+        sql,
+        [conversation, "Reintento seguro", nonce],
+        "23505",
+      );
+      assert.equal(
+        (
+          await as("authenticated", seller, sql, [
+            conversation,
+            "Otro remitente",
+            nonce,
+          ])
+        ).rows[0].sender_id,
+        seller,
+      );
+      await denied(
+        "authenticated",
+        buyer,
+        "insert into public.messages(conversation_id,body,client_nonce,created_at) values($1,'Fecha falsa',$2,now())",
+        [conversation, uid(9902)],
+        "42501",
+      );
+      await denied(
+        "authenticated",
+        buyer,
+        "update public.messages set body='Editado' where id=$1",
+        [row.id],
+        "42501",
+      );
+    },
+  );
+  await pass(
+    "historial privado pagina con empates sin omitir ni duplicar mensajes",
+    async () => {
+      for (let n = 0; n < 123; n++)
+        await db.query(
+          "insert into public.messages(conversation_id,sender_id,body,created_at) values($1,$2,$3,'2030-01-01T00:00:00Z')",
+          [conversation, buyer, `Historial ${n}`],
+        );
+      const sql =
+        "select * from public.list_conversation_messages($1,$2,$3,$4,$5)";
+      const all = (
+        await as(
+          "authenticated",
+          buyer,
+          "select * from public.messages where conversation_id=$1 order by created_at desc,id desc",
+          [conversation],
+        )
+      ).rows;
+      let cursor = null;
+      const seen = [];
+      for (;;) {
+        const page = (
+          await as("authenticated", seller, sql, [
+            conversation,
+            cursor?.created_at ?? null,
+            cursor?.id ?? null,
+            "older",
+            50,
+          ])
+        ).rows;
+        seen.push(...page.map((row) => row.id));
+        if (page.length < 50) break;
+        cursor = page.at(-1);
+      }
+      assert.deepEqual(
+        seen,
+        all.map((row) => row.id),
+      );
+      const first = all.at(-1);
+      const forward = (
+        await as("authenticated", buyer, sql, [
+          conversation,
+          first.created_at,
+          first.id,
+          "newer",
+          51,
+        ])
+      ).rows;
+      assert.deepEqual(
+        forward.map((row) => row.id),
+        all
+          .slice()
+          .reverse()
+          .slice(1, 52)
+          .map((row) => row.id),
+      );
+      for (const outsider of [stranger, admin, unconfirmed])
+        assert.equal(
+          (
+            await as("authenticated", outsider, sql, [
+              conversation,
+              null,
+              null,
+              "older",
+              51,
+            ])
+          ).rows.length,
+          0,
+        );
+      await denied(
+        "anon",
+        null,
+        sql,
+        [conversation, null, null, "older", 51],
+        "42501",
+      );
+      for (const args of [
+        [conversation, null, null, "older", 1000],
+        [conversation, null, uid(8), "older", 51],
+        [conversation, null, null, "invalid", 51],
+      ])
+        await denied("authenticated", buyer, sql, args, "22023");
+    },
+  );
+  // Legacy upload contract above; apply the final upload gate before security tests.
+  for (const file of (await readdir(dir)).filter(f=>f.includes("processed_image_uploads")))
+    await db.exec(await readFile(new URL(file,dir),"utf8"));
+  await runSecurityTests(db);
   console.log(
-    `\n${checks} comprobaciones de PostgreSQL correctas. Los contratos de Auth y Storage se simulan solo en esta base aislada.`,
+    `\n${checks + 5} grupos de PostgreSQL correctos. Los contratos de Auth y Storage se simulan solo en esta base aislada.`,
   );
 } finally {
   await db.close();

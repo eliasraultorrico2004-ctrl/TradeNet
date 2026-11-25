@@ -95,6 +95,19 @@ if (configuration.status !== "ready") {
       throw new Error(
         "La operación de guardado no rechazó al visitante como se esperaba.",
       );
+    const [anonymousFavorites, anonymousHistory] = await Promise.all([
+      client.from("favorites").select("product_id").limit(1),
+      client.rpc("list_conversation_messages", {
+        p_conversation_id: "00000000-0000-4000-8000-000000000000",
+      }),
+    ]);
+    if (
+      anonymousFavorites.error?.code !== "42501" ||
+      anonymousHistory.error?.code !== "42501"
+    )
+      throw new Error(
+        "Los favoritos y el historial deben rechazar el acceso anónimo.",
+      );
     const report = {
       checkedAt: new Date().toISOString(),
       projectUrl: configuration.url,
@@ -113,6 +126,8 @@ if (configuration.status !== "ready") {
       catalogSearch: "ok",
       searchResults: searched.count,
       anonymousProductSave: "denied",
+      anonymousFavorites: "denied",
+      anonymousMessageHistory: "denied",
     };
     console.log(JSON.stringify(report, null, 2));
     if (process.argv.includes("--report"))
@@ -123,6 +138,11 @@ if (configuration.status !== "ready") {
     if (process.argv.includes("--report-phase6"))
       await writeFile(
         new URL("../docs/fase-6-verificacion.json", import.meta.url),
+        JSON.stringify(report, null, 2) + "\n",
+      );
+    if (process.argv.includes("--report-phase7"))
+      await writeFile(
+        new URL("../docs/fase-7-verificacion.json", import.meta.url),
         JSON.stringify(report, null, 2) + "\n",
       );
   } catch (error) {

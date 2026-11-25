@@ -2,17 +2,20 @@ import type { ReactNode } from "react";
 import { Link, Navigate, useLocation } from "react-router";
 import { useAuth } from "../app/useAuth";
 import { Notice } from "./Ui";
+import { useSocialQuery } from "../app/useSocial";
+import { safetyService } from "../app/useSafety";
 
 export function RequireAuth({ children }: { children: ReactNode }) {
   const auth = useAuth();
   const { pathname } = useLocation();
-  if (auth.status === "loading")
+  if (auth.status === "loading") {
     return (
       <div className="container inner-page">
         <Notice>Restaurando tu sesión…</Notice>
       </div>
     );
-  if (auth.status === "error")
+  }
+  if (auth.status === "error") {
     return (
       <div className="container inner-page">
         <Notice error>{auth.error}</Notice>
@@ -24,14 +27,16 @@ export function RequireAuth({ children }: { children: ReactNode }) {
         </button>
       </div>
     );
-  if (!auth.session)
+  }
+  if (!auth.session) {
     return (
       <Navigate
         replace
         to={`/ingresar?continuar=${encodeURIComponent(pathname)}`}
       />
     );
-  if (!auth.session.user.email_confirmed_at)
+  }
+  if (!auth.session.user.email_confirmed_at) {
     return (
       <div className="container inner-page">
         <Notice>Confirma tu correo para editar tu perfil.</Notice>
@@ -40,5 +45,42 @@ export function RequireAuth({ children }: { children: ReactNode }) {
         </Link>
       </div>
     );
+  }
+  return <ActiveAccount>{children}</ActiveAccount>;
+}
+function ActiveAccount({ children }: { children: ReactNode }) {
+  const status = useSocialQuery(
+    "account-status",
+    () => safetyService().status(),
+    15000,
+  );
+  if (status.loading) {
+    return (
+      <div className="container inner-page">
+        <Notice>Comprobando tu cuenta…</Notice>
+      </div>
+    );
+  }
+  if (status.error) {
+    return (
+      <div className="container inner-page">
+        <Notice error>{status.error}</Notice>
+        <button className="button button-outline" onClick={status.reload}>
+          Reintentar
+        </button>
+      </div>
+    );
+  }
+  if (status.data?.suspended) {
+    return (
+      <div className="container inner-page">
+        <Notice error>
+          Tu cuenta está suspendida. No puedes publicar ni utilizar las
+          funciones privadas. Contacta al equipo de TradeNet si necesitas una
+          revisión.
+        </Notice>
+      </div>
+    );
+  }
   return <>{children}</>;
 }

@@ -994,6 +994,98 @@ hr {
 .conversation-list {
   border-right: 1px solid var(--line);
 }
+.product-social {
+  display: grid;
+  gap: 12px;
+  margin-top: 18px;
+}
+.favorite-action {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  z-index: 1;
+}
+.favorite-action > .favorite-button {
+  position: static;
+}
+.favorite-button.is-saved svg {
+  fill: currentColor;
+}
+.favorite-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 50%;
+  color: var(--green);
+}
+.favorite-button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+.favorite-button.is-saved {
+  color: #fff;
+  background: var(--green);
+}
+.favorite-error {
+  display: block;
+  max-width: 220px;
+  padding: 9px;
+  color: #8b2929;
+  background: #fff4ef;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.favorite-action .favorite-error {
+  position: absolute;
+  right: 0;
+  top: 42px;
+  width: 200px;
+}
+.unavailable-favorite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 22px;
+  margin-top: 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.unavailable-favorite h2 {
+  font-size: 16px;
+}
+.unavailable-favorite p {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 8px;
+}
+.conversation-list .pagination {
+  padding: 12px 8px;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11px;
+}
+.conversation-list .pagination .button {
+  padding: 8px;
+  font-size: 10px;
+}
+.conversation-panel > .mobile-back {
+  padding: 12px 20px;
+}
+.conversation-list .helper-text {
+  padding: 12px;
+}
+.conversation-list span:not(.avatar) {
+  overflow-wrap: anywhere;
+}
+.message-history > * {
+  flex-shrink: 0;
+}
 .conversation-list > .eyebrow {
   padding: 22px 18px;
   font-size: 9px;
@@ -1416,6 +1508,10 @@ hr {
     top: 7px;
     right: 7px;
   }
+  .favorite-action {
+    top: 7px;
+    right: 7px;
+  }
   .favorite-button svg {
     width: 17px;
   }
@@ -1811,3 +1907,16 @@ button:disabled {
     font-size: 30px;
   }
 }
+.captcha-widget { width:100%; max-width:100%; min-height:65px; }
+.safety-control { margin-block:12px; }
+.safety-report { margin-block:20px; }
+.safety-actions { display:flex; gap:12px; flex-wrap:wrap; margin-block:12px; }
+.report-evidence { white-space:pre-wrap; overflow-wrap:anywhere; max-width:100%; font:inherit; margin-block:16px; }
+.modal textarea,.modal select { width:100%; margin-top:8px; }
+.message-bubble .subtle-button { font-size:12px; opacity:.85; }
+.safety-admin > h2 { margin:28px 0 12px; }
+.safety-admin > .panel { margin-block:16px; }
+.safety-admin .moderation-filter { max-width:320px; margin-block:20px; }
+.safety-report h2 { margin-bottom:12px; }
+.safety-report h3 { margin-top:18px; }
+.safety-report > p { margin-block:10px; }

@@ -155,6 +155,12 @@ export function createProductFixture() {
       ).sub;
     } catch {}
     requests.push({ url, method, body, headers });
+    if(url.pathname==="/functions/v1/process-image" && body instanceof FormData && body.get("bucket")==="product-images") {
+      const productId=String(body.get("product_id"));
+      if(!owner(productId,userId)||++uploads===failure.uploadAt)return error();
+      const path=`${userId}/${productId}/${crypto.randomUUID()}.webp`;
+      auth.files.add(path);return response({path,bytes:100,contentType:"image/webp"});
+    }
     if (url.pathname === "/rest/v1/categories") return response(categories);
     if (url.pathname === "/rest/v1/cities") return response(cities);
     if (url.pathname === "/rest/v1/products") {

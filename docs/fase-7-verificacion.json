@@ -1,0 +1,21 @@
+{
+  "checkedAt": "2026-11-12T00:09:24.932Z",
+  "projectUrl": "https://fhjgkfgucnqgtiswxzfo.supabase.co",
+  "auth": "ok",
+  "authSettings": {
+    "emailEnabled": true,
+    "confirmationRequired": true,
+    "signupEnabled": true
+  },
+  "categories": 6,
+  "cities": 10,
+  "activeProducts": 0,
+  "anonymousMessages": "denied",
+  "privateSchema": "not-exposed",
+  "credentialsPrinted": false,
+  "catalogSearch": "ok",
+  "searchResults": 0,
+  "anonymousProductSave": "denied",
+  "anonymousFavorites": "denied",
+  "anonymousMessageHistory": "denied"
+}

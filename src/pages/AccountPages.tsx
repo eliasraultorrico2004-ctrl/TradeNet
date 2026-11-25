@@ -19,29 +19,6 @@ import { ListingImage, Pagination, ResourceState } from "../components/Listing";
 import { Dialog, EmptyState, Notice, PageHeading } from "../components/Ui";
 import { Icon } from "../components/Icon";
 
-export function UpcomingPage({ kind }: { kind: "favorites" | "messages" }) {
-  return (
-    <EmptyState
-      headingLevel={1}
-      title={
-        kind === "favorites"
-          ? "Tus próximos favoritos"
-          : "Pronto podrás conversar aquí"
-      }
-      description={
-        kind === "favorites"
-          ? "Podrás guardar productos de la comunidad en la siguiente fase."
-          : "El chat entre compradores y vendedores se conectará en la siguiente fase."
-      }
-      action={
-        <Link className="button button-dark" to="/explorar">
-          Explorar productos
-        </Link>
-      }
-    />
-  );
-}
-
 export function ListingsPage() {
   const { session } = useAuth();
   const [params, setParams] = useSearchParams();

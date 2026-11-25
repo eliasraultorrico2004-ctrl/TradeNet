@@ -1,6 +1,6 @@
 export function safeDestination(value: string | null) {
   return value &&
-    /^\/(?:publicar|mi-perfil|mis-publicaciones|favoritos|mensajes(?:\/[a-zA-Z0-9-]+)?|productos\/[a-zA-Z0-9-]+(?:\/editar)?)$/.test(
+    /^\/(?:publicar|mi-perfil|mis-publicaciones|favoritos|seguridad|mensajes(?:\/[a-zA-Z0-9-]+)?|productos\/[a-zA-Z0-9-]+(?:\/editar)?)$/.test(
       value,
     )
     ? value
