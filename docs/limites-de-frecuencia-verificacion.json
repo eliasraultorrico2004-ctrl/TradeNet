@@ -1,0 +1,34 @@
+{
+  "checkedAt": "2026-11-27T22:32:03Z",
+  "migration": "20261127222845_action_rate_limits",
+  "imageFunction": { "name": "process-image", "version": 2, "status": "ACTIVE", "verifyJwt": true },
+  "windowsSeconds": [60, 3600],
+  "limits": {
+    "message": [30, 300],
+    "conversation": [5, 30],
+    "product_create": [3, 20],
+    "product_edit": [30, 200],
+    "report": [3, 20],
+    "image": [10, 60]
+  },
+  "localPostgresGroups": 41,
+  "rateLimitPostgresGroups": 8,
+  "sdkHandlerAndImageTests": 32,
+  "remoteVerification": {
+    "rollbackProbe": "passed",
+    "persistedQuotaEventsPreserved": true,
+    "enforcedTables": 6,
+    "rateTableRls": true,
+    "anonymousRpcDenied": true,
+    "authenticatedRpcDenied": true,
+    "serviceRpcAllowed": true,
+    "privateHelperDenied": true,
+    "privateTableDenied": true,
+    "imagePreflightStatus": 204,
+    "anonymousImagePostStatus": 401
+  },
+  "frontendVerifiedWithSyntheticData": { "chatDraftRetained": true, "reportDetailsRetained": true, "waitMessageShown": true },
+  "loadTestPerformed": false,
+  "remoteBusinessTestDataCreated": false,
+  "credentialsPrinted": false
+}

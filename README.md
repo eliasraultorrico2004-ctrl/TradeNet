@@ -6,9 +6,13 @@ Marketplace web en español, desarrollado en este repositorio desde VS Code con 
 
 La **fase 7: favoritos y mensajería** ya está implementada. Las cuentas, perfiles, publicaciones, fotos, favoritos y conversaciones usan Supabase. Se pueden guardar productos y conversar con su vendedor, con historial privado y actualización automática cada cinco segundos mientras la pestaña esté visible.
 
-La entrega de seguridad del 20 de noviembre añade reportes reales de publicaciones y mensajes, bloqueo de contactos, suspensión y restauración administrativa con auditoría, y procesamiento de imágenes en una Edge Function. Las fotos nuevas se convierten a WebP sin metadatos, con cuota de 100 archivos o 100 MiB por cuenta; las cargas directas quedan denegadas. CAPTCHA está integrado en los formularios pero **su activación real está pendiente de crear el widget de Cloudflare Turnstile y configurar sus claves**. Consulta [la configuración y las pruebas de seguridad](docs/fase-8-seguridad.md).
+La entrega de seguridad del 20 de noviembre añade reportes reales de publicaciones y mensajes, bloqueo de contactos, suspensión y restauración administrativa con auditoría, y procesamiento de imágenes en una Edge Function. Las fotos nuevas se convierten a WebP sin metadatos, con cuota de 100 archivos o 100 MiB por cuenta; las cargas directas quedan denegadas. CAPTCHA quedó configurado el 25 de noviembre: el widget carga y Supabase rechaza solicitudes sin token o con token inválido. La prueba de ingreso con una verificación válida queda pendiente del usuario. Consulta [la configuración y las pruebas de seguridad](docs/fase-8-seguridad.md).
 
 El usuario ya verificó el registro por correo, la confirmación, el ingreso y la persistencia del nombre y avatar con su cuenta real. Los recorridos de favoritos y chat se comprobaron con dos cuentas sintéticas locales; los permisos y la migración también se verificaron en el proyecto remoto. No se crearon cuentas, productos ni mensajes de prueba en Supabase. La revisión integral y la publicación con dominio definitivo siguen pendientes de la fase 8.
+
+La ampliación del 27 de noviembre incorpora CSP y cabeceras contra incrustación en otras webs, confirmación de enlaces externos en mensajes y descripciones, controles contra secretos públicos y revisión de dependencias. Incluye Gitleaks, un workflow de GitHub Actions y Dependabot preparados en el repositorio; su ejecución remota comienza al subir estos archivos a GitHub. Consulta [protección del navegador, enlaces y código](docs/seguridad-navegador-enlaces-repositorio.md).
+
+También están activos en Supabase los límites por cuenta para mensajes, nuevas conversaciones, reportes, creación y edición de publicaciones y procesamiento de imágenes. Usan ventanas móviles de minuto y hora y devuelven un aviso de espera sin borrar borradores. Consulta [los límites y su verificación](docs/limites-de-frecuencia.md).
 
 La primera versión permitirá explorar productos físicos nuevos y usados, crear una cuenta, publicar artículos y conversar con vendedores para acordar una compra. El lanzamiento será en **Bolivia**, con precios en **bolivianos (BOB)**.
 
@@ -59,6 +63,12 @@ npm run test:products
 npm run test:social
 npm run test:security
 npm run security:check
+npm run test:browser-security
+npm run security:dependencies
+npm run security:secrets
+npm run security:secrets -- --history
+npm run test:secret-scanner
+npm run test:rate-limits
 npm run supabase:check
 ```
 

@@ -12,6 +12,7 @@ import { Pagination, ResourceState } from "../components/Listing";
 import { Icon } from "../components/Icon";
 import { BlockControl, ReportControl } from "../components/Safety";
 import { safetyService } from "../app/useSafety";
+import { SafeText } from "../components/SafeText";
 
 const dateTime = (value: string) =>
   new Intl.DateTimeFormat("es-BO", {
@@ -210,6 +211,7 @@ function Chat({ conversation }: { conversation: Conversation }) {
           <span>Publicación no disponible · Puedes seguir conversando.</span>
         )}
       </div>
+      <p className="chat-security-tip">Cuida tu cuenta: no compartas contraseñas ni códigos. Revisa el dominio antes de abrir un enlace y reporta solicitudes sospechosas.</p>
       <ResourceState
         loading={history.loading}
         error={history.error}
@@ -251,7 +253,7 @@ function Chat({ conversation }: { conversation: Conversation }) {
             className={`message-bubble ${message.sender_id === session?.user.id ? "mine" : ""}`}
             key={message.id}
           >
-            <p>{message.body}</p>
+            <p><SafeText>{message.body}</SafeText></p>
             {message.sender_id!==session?.user.id&&<ReportControl type="message" id={message.id}/>}
             <time dateTime={message.created_at}>
               {dateTime(message.created_at)}

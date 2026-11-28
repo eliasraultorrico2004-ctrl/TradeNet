@@ -3,6 +3,7 @@ import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
 import { readFile, readdir } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { runSecurityTests } from "./helpers/security-database.mjs";
+import { runRateLimitTests } from "./helpers/rate-limit-database.mjs";
 
 const db = new PGlite({ extensions: { pg_trgm } });
 let checks = 0;
@@ -40,7 +41,7 @@ try {
   );
   const dir = new URL("../supabase/migrations/", import.meta.url);
   for (const file of (await readdir(dir))
-    .filter((f) => f.endsWith(".sql") && !f.includes("processed_image_uploads"))
+    .filter((f) => f.endsWith(".sql") && !f.includes("processed_image_uploads") && !f.includes("action_rate_limits"))
     .sort())
     await db.exec(await readFile(new URL(file, dir), "utf8"));
   for (const user of [seller, buyer, stranger, admin, unconfirmed])
@@ -1238,8 +1239,11 @@ try {
   for (const file of (await readdir(dir)).filter(f=>f.includes("processed_image_uploads")))
     await db.exec(await readFile(new URL(file,dir),"utf8"));
   await runSecurityTests(db);
+  for (const file of (await readdir(dir)).filter(f=>f.includes("action_rate_limits")))
+    await db.exec(await readFile(new URL(file,dir),"utf8"));
+  const rateChecks = await runRateLimitTests(db);
   console.log(
-    `\n${checks + 5} grupos de PostgreSQL correctos. Los contratos de Auth y Storage se simulan solo en esta base aislada.`,
+    `\n${checks + 5 + rateChecks} grupos de PostgreSQL correctos. Los contratos de Auth y Storage se simulan solo en esta base aislada.`,
   );
 } finally {
   await db.close();

@@ -375,6 +375,7 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      consume_image_rate_limit:{Args:{p_user:string};Returns:number};
       account_safety_status:{Args:Record<string,never>;Returns:Json};
       safety_admin_overview:{Args:Record<string,never>;Returns:Json};
       image_usage:{Args:Record<string,never>;Returns:Json};

@@ -12,7 +12,8 @@ import { createSocialFixture } from "./helpers/social-fixture.mjs";
 import { testImage } from "./helpers/test-image.mjs";
 import { createSafetyFixture } from "./helpers/safety-fixture.mjs";
 
-const securityMode = process.argv.includes("--security");
+const rateMode = process.argv.includes("--rate-limits");
+const securityMode = rateMode || process.argv.includes("--security");
 const socialMode = securityMode || process.argv.includes("--social");
 const productMode = socialMode || process.argv.includes("--products");
 const fixture = securityMode ? createSafetyFixture() : socialMode
@@ -25,7 +26,8 @@ if (productMode) {
     fixture.addProduct({
       title: "Bicicleta urbana de prueba",
       description:
-        "Bicicleta urbana cuidada, frenos revisados y asiento regulable.",
+        "Bicicleta urbana cuidada, frenos revisados y asiento regulable." +
+        (securityMode ? " Consulta el enlace de prueba https://example.org/detalles. No envíes contraseñas ni códigos." : ""),
       category_id: "deportes",
       city_id: "cochabamba",
       seller_id: fixture.secondUserId,
@@ -46,6 +48,10 @@ if (socialMode) {
       body: `Mensaje del historial ${i + 1}`,
       sender_id: i % 2 ? fixture.firstUserId : fixture.secondUserId,
     });
+  if (securityMode) fixture.addMessage(history, {
+    sender_id: fixture.secondUserId,
+    body: "Enlace externo de prueba: https://example.org/consulta. Texto que debe permanecer inerte: <img src=x onerror=alert(1)> javascript:alert(1)",
+  });
   const retired = fixture.addProduct({
     title: "Artículo retirado de prueba",
     seller_id: fixture.secondUserId,
@@ -72,6 +78,13 @@ const api = createHttpServer(async (request, response) => {
   );
   if (request.method === "OPTIONS") {
     response.writeHead(204).end();
+    return;
+  }
+  // Explicit QA mode: show server 429 states without touching real accounts.
+  if (rateMode && request.method === "POST" && ["/rest/v1/messages", "/rest/v1/products",
+    "/rest/v1/rpc/submit_safety_report", "/functions/v1/process-image"].includes(request.url.split("?")[0])) {
+    response.writeHead(429,{"Content-Type":"application/json","Retry-After":"60"});
+    response.end(JSON.stringify({code:"PT429",message:"rate_limited",details:JSON.stringify({retryAfter:60})}));
     return;
   }
   const chunks = [];

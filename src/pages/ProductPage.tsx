@@ -16,6 +16,7 @@ import { Icon } from "../components/Icon";
 import { ProductSocial } from "../components/Social";
 import { ReportControl } from "../components/Safety";
 import { availableProduct } from "../lib/supabase/social";
+import { SafeText } from "../components/SafeText";
 import {
   ListingGrid,
   ListingImage,
@@ -160,7 +161,7 @@ function ProductDetail({ product }: { product: Listing }) {
       </div>
       <section className="description-section">
         <h2>Un poco más sobre este hallazgo</h2>
-        <p>{product.description}</p>
+        <p><SafeText key={product.id}>{product.description}</SafeText></p>
       </section>
       {related.data &&
         related.data.products.some((item) => item.id !== product.id) && (

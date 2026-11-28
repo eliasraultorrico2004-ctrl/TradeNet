@@ -1,6 +1,7 @@
 {
-  "checkedAt": "2026-11-20T20:51:41.093Z",
+  "checkedAt": "2026-11-27T22:29:51.564Z",
   "anonymous": {
+    "imageRateAdmission": "denied",
     "blocks": "denied",
     "reports": "denied",
     "adminOverview": "denied",
@@ -8,7 +9,7 @@
     "accountRestriction": "denied",
     "uploadReservation": "denied"
   },
-  "captcha": "pending-turnstile-widget",
+  "captcha": "site-key-configured; verify-provider-in-dashboard",
   "credentialsPrinted": false,
   "imageFunction": {
     "startup": "ok",

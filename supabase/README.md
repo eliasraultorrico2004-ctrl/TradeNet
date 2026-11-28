@@ -10,6 +10,9 @@ Las migraciones de `migrations/` están aplicadas al proyecto existente **Tradew
 4. `20261110232046_product_catalog.sql`: columna e índice de búsqueda, reemplazo validado de fotos y guardado atómico con control de versión.
 5. `20261111235959_social_features.sql`: identificador de reintento de mensajes, índices de favoritos y bandeja y función de paginación del historial con RLS.
 6. `20261112001330_message_body_validation.sql`: rechaza mensajes de solo espacios, tabulaciones o saltos de línea y limita el texto almacenado a 2.000 caracteres también desde la API directa.
+7. `20261120204049_community_security.sql`: reportes con evidencia, bloqueos, suspensión y moderación con auditoría.
+8. `20261120204521_processed_image_uploads.sql`: cuota privada de imágenes y cargas exclusivamente a través de la Edge Function.
+9. `20261127222845_action_rate_limits.sql`: ventanas móviles por usuario/acción, triggers contra abuso y admisión de procesamiento exclusiva del servicio.
 
 Los archivos son el historial aplicado, no scripts para ejecutar repetidamente. Los próximos cambios deben añadirse en nuevas migraciones. No incluyen contraseñas, claves de administración ni cuentas o productos de demostración.
 
@@ -21,6 +24,7 @@ npm run test:config
 npm run test:auth
 npm run test:products
 npm run test:social
+npm run test:rate-limits
 npm run supabase:check
 ```
 
@@ -39,6 +43,6 @@ npm run supabase:check
 - `list_conversation_messages` devuelve como máximo 51 filas (50 mensajes más una fila para detectar otra página). Usa cursor `(created_at,id)`, derechos del invocador y RLS; visitantes no tienen permiso de ejecución y terceros no ven filas. La aplicación consulta periódicamente mientras la pestaña esté visible; no depende de publicaciones Realtime ni canales públicos.
 - Una imagen se desvincula del registro antes de borrarla de Storage. No se puede borrar la última foto de una publicación activa o vendida, ni borrar de Storage un archivo que siga vinculado. Se puede limpiar después de pausar o eliminar lógicamente el artículo.
 - Los archivos no se sobrescriben: cada nueva carga utiliza un UUID nuevo. La limpieza de cargas abandonadas se incorporará al ciclo completo de publicación y mantenimiento.
-- No hay administradores iniciales. La asignación futura se hará mediante una operación administrativa sobre `tradenet_private.admins`, utilizando un UUID de usuario confirmado. Los campos del perfil y los metadatos de registro nunca conceden ese permiso.
+- Las migraciones no incluyen administradores iniciales. La cuenta confirmada indicada por el usuario fue asignada mediante una operación administrativa registrada sobre `tradenet_private.admins`. Los campos del perfil y los metadatos de registro nunca conceden ese permiso.
 
 Las cuentas, perfiles, publicaciones, catálogo, fotos, favoritos y conversaciones ya están conectados. `npm.cmd run supabase:check -- --report-phase7` actualiza el informe de conexión y permisos de la fase 7 sin guardar claves ni escribir datos de usuarios.

@@ -1,0 +1,17 @@
+{
+  "checkedAt": "2026-11-26T03:14:18Z",
+  "localDate": "2026-11-25",
+  "timezone": "America/La_Paz",
+  "frontend": "turnstile-widget-visible-verifying",
+  "checks": {
+    "loginWithoutToken": { "httpStatus": 400, "errorCode": "captcha_failed" },
+    "loginWithInvalidToken": { "httpStatus": 400, "errorCode": "captcha_failed" },
+    "signupWithoutToken": { "httpStatus": 400, "errorCode": "captcha_failed" },
+    "recoveryWithoutToken": { "httpStatus": 400, "errorCode": "captcha_failed" },
+    "resendWithoutToken": { "httpStatus": 400, "errorCode": "captcha_failed" }
+  },
+  "validChallengeLogin": "pending-user-test",
+  "testAccountsCreated": false,
+  "emailsSent": false,
+  "secretReadOrStored": false
+}

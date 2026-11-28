@@ -21,6 +21,12 @@
     "test:security": "node --test scripts/test-security.mjs scripts/test-image-security.mjs",
     "test:security:preview": "node scripts/preview-auth.mjs --security",
     "security:check": "node scripts/check-security.mjs",
+    "security:dependencies": "npm audit --audit-level=high",
+    "security:secrets": "node scripts/check-secrets.mjs",
+    "test:browser-security": "node --test scripts/test-browser-security.mjs",
+    "test:secret-scanner": "node --test scripts/test-secret-scanner.mjs",
+    "test:rate-limits": "node --test scripts/test-rate-limits.mjs",
+    "test:rate-limits:preview": "node scripts/preview-auth.mjs --rate-limits",
     "test:social:preview": "node scripts/preview-auth.mjs --social",
     "supabase:check": "node scripts/check-supabase.mjs"
   },

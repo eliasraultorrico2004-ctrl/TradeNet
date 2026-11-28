@@ -1920,3 +1920,10 @@ button:disabled {
 .safety-report h2 { margin-bottom:12px; }
 .safety-report h3 { margin-top:18px; }
 .safety-report > p { margin-block:10px; }
+.external-link { text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.external-link-host { font-size: .8em; font-weight: 600; }
+.external-destination, .external-destination-url { overflow-wrap: anywhere; direction: ltr; unicode-bidi: isolate; }
+.external-destination { padding: 14px; background: #eef2e6; border-radius: 10px; margin-block: 16px; }
+.external-destination-url { font-size: 13px; color: var(--muted); margin-bottom: 16px; }
+.chat-security-tip { margin: 0; padding: 12px 20px; font-size: 13px; line-height: 1.5; color: #4c5c46; background: #f0f3e8; }
+.description-section > p { white-space: pre-wrap; overflow-wrap: anywhere; }

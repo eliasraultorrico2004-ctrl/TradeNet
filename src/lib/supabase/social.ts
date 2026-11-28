@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "./database.types";
 import { isUuid, selectListing } from "./products.ts";
 import type { Listing } from "./products";
+import { rateLimitMessage } from "../rate-limit.ts";
 
 export type Message = Database["public"]["Tables"]["messages"]["Row"];
 type Profile = { id: string; display_name: string; avatar_path: string | null };
@@ -24,6 +25,8 @@ export type Favorite = {
 };
 export class SocialError extends Error {}
 export function socialError(error: unknown) {
+  const limited = rateLimitMessage(error);
+  if (limited) return limited;
   if (error instanceof SocialError) return error.message;
   const code =
     error && typeof error === "object" && "code" in error

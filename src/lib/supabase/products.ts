@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "./database.types";
 import { uploadProcessedImage, ImageUploadError } from "./image-upload.ts";
+import { rateLimitMessage } from "../rate-limit.ts";
 
 export type ProductRow = Database["public"]["Tables"]["products"]["Row"];
 export type ProductImage =
@@ -62,6 +63,8 @@ const extensions: Record<string, string> = {
 
 export class ListingError extends Error {}
 export function listingError(error: unknown) {
+  const limited = rateLimitMessage(error);
+  if (limited) return limited;
   if (error instanceof ListingError || error instanceof ImageUploadError) return error.message;
   const code =
     error && typeof error === "object" && "code" in error

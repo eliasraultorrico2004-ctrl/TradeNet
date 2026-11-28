@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "./database.types";
+import { rateLimitMessage } from "../rate-limit.ts";
 export class ImageUploadError extends Error {}
 
 export async function uploadProcessedImage(
@@ -20,7 +21,7 @@ export async function uploadProcessedImage(
       const response = result.error.context;
       if (response instanceof Response) {
         const data = await response.json();
-        if (typeof data.error === "string") message = data.error;
+        message = rateLimitMessage(data) ?? (typeof data.error === "string" ? data.error : message);
       }
     } catch { /* generic message */ }
     throw new ImageUploadError(message);

@@ -1,0 +1,28 @@
+title = "TradeNet secret scanning"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Installed packages and tool caches are not application sources"
+paths = [
+  '''(^|/)(node_modules|\.npm-cache|\.git)/''',
+]
+
+[[allowlists]]
+description = "Supabase publishable keys are explicitly intended for browser clients"
+regexTarget = "secret"
+regexes = ['''^sb_publishable_[A-Za-z0-9_-]+$''']
+
+[[allowlists]]
+description = "Exact synthetic password in isolated social tests, never a production account"
+condition = "AND"
+paths = ['''(^|/)scripts/test-social\.mjs$''']
+regexTarget = "secret"
+regexes = ['''^Prueba-12345$''']
+
+[[rules]]
+id = "supabase-server-secret"
+description = "Supabase server-only secret key"
+regex = '''\bsb_secret_[A-Za-z0-9_-]{20,}\b'''
+keywords = ["sb_secret_"]

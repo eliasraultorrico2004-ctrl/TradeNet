@@ -5,7 +5,7 @@ Entrega del 20 de noviembre de 2026. Comprende los puntos 1, 6 y 7 solicitados. 
 ## Estado
 
 - **Imágenes y comunidad:** código conectado, migraciones aplicadas y `process-image` desplegada. El correo que indicó el usuario quedó asignado a moderación mediante una operación administrativa registrada, sin incluir su identidad en las migraciones.
-- **CAPTCHA:** integración terminada; **activación externa pendiente**. Todavía no existe un widget Turnstile del usuario. No se usaron claves ficticias ni se activó un proveedor sin clave, lo que bloquearía el acceso a las cuentas.
+- **CAPTCHA, actualización del 25 de noviembre:** widget Turnstile creado por el usuario y site key pública configurada en `.env.local`. El usuario guardó la secret key directamente en Supabase. Se comprobó que registro, ingreso, recuperación y reenvío sin token reciben `captcha_failed`, y que el ingreso con un token inventado también se rechaza. El widget carga en el formulario local. Queda pendiente que el usuario pruebe un ingreso con una verificación válida para confirmar la coincidencia de ambas claves; las pruebas de rechazo no demuestran por sí solas esa coincidencia. Evidencia específica en `captcha-verificacion.json`; el informe general de permisos se regenera con `security:check`.
 - Se reactivó el proyecto existente Tradeweb, que estaba pausado. No se crearon proyectos, cuentas ni publicaciones remotas de prueba. No se cambió el plan.
 
 ## Activar CAPTCHA real

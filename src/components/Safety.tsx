@@ -4,6 +4,7 @@ import { useAuth } from "../app/useAuth";
 import { safetyService } from "../app/useSafety";
 import { useSocialQuery } from "../app/useSocial";
 import { Dialog, Notice } from "./Ui";
+import { rateLimitMessage } from "../lib/rate-limit";
 
 type ReportProps = { type: "product" | "message"; id: string };
 export function ReportControl(props: ReportProps) {
@@ -62,10 +63,10 @@ function ReportEditor({ type, id }: ReportProps) {
                 setResult("Reporte recibido. Será revisado por moderación.");
                 setOpen(false);
                 setDetail("");
-              } catch {
+              } catch (cause) {
                 setError(true);
                 setResult(
-                  "No pudimos enviar el reporte. Revisa tu sesión y vuelve a intentar.",
+                  rateLimitMessage(cause) ?? "No pudimos enviar el reporte. Revisa tu sesión y vuelve a intentar.",
                 );
               } finally {
                 setBusy(false);

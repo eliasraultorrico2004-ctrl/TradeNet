@@ -17,6 +17,7 @@ const client = createClient(configuration.url, configuration.publishableKey, {
 });
 const uuid = "00000000-0000-4000-8000-000000000000";
 const checks = [
+  ["imageRateAdmission", () => client.rpc("consume_image_rate_limit", {p_user:uuid})],
   ["blocks", () => client.from("user_blocks").select("blocked_id")],
   ["reports", () => client.from("safety_reports").select("id")],
   ["adminOverview", () => client.rpc("safety_admin_overview")],

@@ -11,6 +11,7 @@ import { readImage } from "../lib/images";
 import { Avatar, EmptyState, Notice, PageHeading } from "../components/Ui";
 import { productService, useProductResource } from "../app/useProducts";
 import { BlockControl } from "../components/Safety";
+import { ImageUploadError } from "../lib/supabase/image-upload";
 import {
   CatalogEmpty,
   ListingGrid,
@@ -195,10 +196,11 @@ function ProfileEditor({ profile }: { profile: RemoteProfile }) {
           : "Perfil guardado. Tus cambios ya están disponibles en tu perfil público.",
       );
       auth.refreshProfile();
-    } catch {
+    } catch (cause) {
       setError(true);
       setFeedback(
-        "No pudimos guardar tu perfil. Revisa tu conexión y que tu correo esté confirmado. Conservamos tus cambios para que vuelvas a intentar.",
+        cause instanceof ImageUploadError ? cause.message :
+          "No pudimos guardar tu perfil. Revisa tu conexión y que tu correo esté confirmado. Conservamos tus cambios para que vuelvas a intentar.",
       );
     } finally {
       setSaving(false);
