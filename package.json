@@ -40,7 +40,7 @@
     "@electric-sql/pglite": "^0.5.13",
     "@imagemagick/magick-wasm": "0.0.46",
     "@types/node": "^24.0.0",
-    "@types/react": "^19.2.0",
+    "@types/react": "^19.3.1",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^6.1.2",
     "typescript": "^7.0.2",
