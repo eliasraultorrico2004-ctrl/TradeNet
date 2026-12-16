@@ -1,13 +1,21 @@
+/**
+ * src/app/useSocial.ts
+ * Consultas privadas reutilizables. Coordina refrescos por tiempo, foco y cambios de favoritos, conserva datos ante fallos y separa resultados por cuenta.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getSupabase } from "../lib/supabase/client";
 import { createSocialService, socialError } from "../lib/supabase/social";
 import { useAuth } from "./useAuth";
 
+/** Construye el servicio de favoritos y mensajes con el cliente compartido. */
 export const socialService = () => createSocialService(getSupabase());
 // Payload-free invalidation: no account data is held outside account-keyed hooks.
 const favoriteEvent = "tradenet:favorites-changed";
+/** Emite una invalidación sin datos privados para que las vistas de favoritos vuelvan a consultar. */
 export const refreshFavorites = () =>
   window.dispatchEvent(new Event(favoriteEvent));
+/** Consulta por cuenta y clave, conserva datos al reintentar y serializa refrescos para evitar respuestas fuera de orden. */
 export function useSocialQuery<T>(
   key: string,
   load: () => Promise<T>,
@@ -30,6 +38,7 @@ export function useSocialQuery<T>(
     let active = true;
     let running = false;
     let again = false;
+    /** Serializa la consulta y vuelve a ejecutar una invalidación pendiente; conserva datos de esta cuenta si ocurre un error. */
     const refresh = async () => {
       if (!configured || !session) {
         setState({
@@ -66,6 +75,7 @@ export function useSocialQuery<T>(
     };
     trigger.current = () => void refresh();
     void refresh();
+    /** Actualiza solo si la pestaña está visible, evitando consultas periódicas innecesarias en segundo plano. */
     const visibleRefresh = () => {
       if (document.visibilityState === "visible") void refresh();
     };
@@ -94,6 +104,7 @@ export function useSocialQuery<T>(
   };
 }
 
+/** Carga en una consulta los IDs guardados del grupo de productos visible, respetando la identidad actual. */
 export function useFavoriteSet(ids: string[]) {
   const { session } = useAuth();
   const key = [...new Set(ids)].sort().join(",");

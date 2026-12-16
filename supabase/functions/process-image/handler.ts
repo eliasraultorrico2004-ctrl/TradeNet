@@ -1,5 +1,11 @@
+/**
+ * supabase/functions/process-image/handler.ts
+ * Handler HTTP inyectable de la Edge Function. Valida origen, JWT confirmado, frecuencia y tamaño antes de procesar y almacenar el archivo.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+/** Construye el handler con cliente de servidor y procesador inyectados, para probar la autorización sin servicios externos. */
 export function createImageHandler(
   admin: SupabaseClient,
   allowed: string[],
@@ -19,6 +25,7 @@ export function createImageHandler(
       "Access-Control-Allow-Methods": "POST, OPTIONS",
       "Access-Control-Expose-Headers": "Retry-After",
     };
+    /** Construye una respuesta JSON con CORS y cabeceras sin caché; permite añadir Retry-After al rechazar por frecuencia. */
     const reply = (
       body: unknown,
       status = 200,

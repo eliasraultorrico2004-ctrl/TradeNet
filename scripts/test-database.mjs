@@ -1,3 +1,8 @@
+/**
+ * scripts/test-database.mjs
+ * Pruebas de migraciones completas en PostgreSQL PGlite. Los roles y usuarios son locales y se destruyen al finalizar; no toca la base remota.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import { PGlite } from "@electric-sql/pglite";
 import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
 import { readFile, readdir } from "node:fs/promises";
@@ -7,8 +12,10 @@ import { runRateLimitTests } from "./helpers/rate-limit-database.mjs";
 
 const db = new PGlite({ extensions: { pg_trgm } });
 let checks = 0;
+/** Genera un UUID determinista de prueba para distinguir propietarios, participantes e intrusos. */
 const uid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const [seller, buyer, stranger, admin, unconfirmed] = [1, 2, 3, 4, 5].map(uid);
+/** Ejecuta la consulta con el rol y UID simulados y restablece el rol al terminar, también si se rechaza el acceso. */
 async function as(role, user, sql, params = []) {
   await db.exec(`set role ${role};`);
   await db.query("select set_config('request.jwt.claim.sub',$1,false)", [
@@ -20,17 +27,20 @@ async function as(role, user, sql, params = []) {
     await db.exec("reset role");
   }
 }
+/** Ejecuta un escenario, comprueba sus aserciones e incrementa el contador solo si se completa sin fallos. */
 async function pass(label, work) {
   await work();
   checks++;
   console.log(`OK ${label}`);
 }
+/** Comprueba que la operación se rechace con el error esperado; aceptar una escritura no autorizada hace fallar la prueba. */
 async function denied(role, user, sql, params, code) {
   await assert.rejects(
     as(role, user, sql, params),
     (e) => !code || e.code === code,
   );
 }
+/** Extrae el valor escalar de una consulta para compararlo con el resultado esperado. */
 const scalar = (result) => Number(Object.values(result.rows[0])[0]);
 try {
   await db.exec(
@@ -41,7 +51,12 @@ try {
   );
   const dir = new URL("../supabase/migrations/", import.meta.url);
   for (const file of (await readdir(dir))
-    .filter((f) => f.endsWith(".sql") && !f.includes("processed_image_uploads") && !f.includes("action_rate_limits"))
+    .filter(
+      (f) =>
+        f.endsWith(".sql") &&
+        !f.includes("processed_image_uploads") &&
+        !f.includes("action_rate_limits"),
+    )
     .sort())
     await db.exec(await readFile(new URL(file, dir), "utf8"));
   for (const user of [seller, buyer, stranger, admin, unconfirmed])
@@ -812,6 +827,7 @@ try {
   let atomicPaths;
   const atomicSql =
     "select * from public.save_product_details($1,$2,$3,$4,$5,$6,$7,$8::text[],$9,$10::timestamptz)";
+  /** Construye los argumentos de la RPC de guardado para el caso SQL que se está comprobando. */
   const atomicArgs = (paths, status = "activa", version = atomicVersion) => [
     atomicProduct,
     "Cámara de prueba",
@@ -1236,11 +1252,15 @@ try {
     },
   );
   // Legacy upload contract above; apply the final upload gate before security tests.
-  for (const file of (await readdir(dir)).filter(f=>f.includes("processed_image_uploads")))
-    await db.exec(await readFile(new URL(file,dir),"utf8"));
+  for (const file of (await readdir(dir)).filter((f) =>
+    f.includes("processed_image_uploads"),
+  ))
+    await db.exec(await readFile(new URL(file, dir), "utf8"));
   await runSecurityTests(db);
-  for (const file of (await readdir(dir)).filter(f=>f.includes("action_rate_limits")))
-    await db.exec(await readFile(new URL(file,dir),"utf8"));
+  for (const file of (await readdir(dir)).filter((f) =>
+    f.includes("action_rate_limits"),
+  ))
+    await db.exec(await readFile(new URL(file, dir), "utf8"));
   const rateChecks = await runRateLimitTests(db);
   console.log(
     `\n${checks + 5 + rateChecks} grupos de PostgreSQL correctos. Los contratos de Auth y Storage se simulan solo en esta base aislada.`,

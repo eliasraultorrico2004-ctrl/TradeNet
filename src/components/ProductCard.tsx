@@ -1,3 +1,8 @@
+/**
+ * src/components/ProductCard.tsx
+ * Tarjeta de la demostración histórica, vinculada al contexto Preview. ListingGrid es la alternativa que usan las rutas con datos reales.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import { Link } from "react-router";
 import type { Product } from "../data/demo";
 import { usePreview } from "../app/usePreview";
@@ -5,6 +10,7 @@ import { money } from "../lib/catalog";
 import { ProductVisual } from "./ProductVisual";
 import { Icon } from "./Icon";
 
+/** Presenta una publicación de la demostración y enlaza sus acciones al estado Preview. */
 export function ProductCard({ product }: { product: Product }) {
   const { favorites, toggleFavorite } = usePreview();
   const saved = favorites.includes(product.id);

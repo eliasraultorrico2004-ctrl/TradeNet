@@ -1,3 +1,4 @@
+# Actualizaciones propuestas de dependencias. Los cambios deben revisarse y pasar las pruebas antes de integrarse.
 version: 2
 updates:
   - package-ecosystem: npm

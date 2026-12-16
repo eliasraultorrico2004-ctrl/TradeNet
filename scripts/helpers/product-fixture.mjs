@@ -1,3 +1,8 @@
+/**
+ * scripts/helpers/product-fixture.mjs
+ * Contrato HTTP de catálogo y publicación para el SDK real. La semántica de RLS se prueba aparte con PostgreSQL, no se deduce de este simulador.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 // HTTP contract fixture for the real SDK. SQL/RLS behavior is independently tested in test-database.mjs.
 import {
   createAuthFixture,
@@ -6,6 +11,7 @@ import {
 } from "./auth-fixture.mjs";
 import { categories as categoryConfig } from "../../src/config/market.ts";
 
+/** Extiende Auth con productos, fotos y endpoints locales de publicación y catálogo. */
 export function createProductFixture() {
   const auth = createAuthFixture();
   const categories = categoryConfig.map((category, index) => ({
@@ -37,12 +43,15 @@ export function createProductFixture() {
   };
   let uploads = 0;
   let clock = Date.now();
+  /** Avanza el reloj sintético para producir un orden determinista entre registros de prueba. */
   const timestamp = () => new Date(++clock).toISOString();
+  /** Normaliza el texto de búsqueda de los productos sintéticos como espera la consulta del SDK. */
   const normalized = (text) =>
     text
       .toLowerCase()
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "");
+  /** Construye la respuesta JSON del contrato local, incluyendo conteo cuando se requiere paginación. */
   const response = (data, status = 200, count) =>
     new Response(data === undefined ? null : JSON.stringify(data), {
       status,
@@ -54,16 +63,20 @@ export function createProductFixture() {
           : { "content-range": `0-${Math.max(0, count - 1)}/${count}` }),
       },
     });
+  /** Simula un rechazo de la API con código PostgreSQL/PostgREST para probar el manejo de errores. */
   const error = (code = "42501", status = 403) =>
     response({ code, message: "isolated fixture rejection" }, status);
+  /** Comprueba propiedad y cuenta confirmada dentro del modelo simulado. */
   const owner = (id, userId) =>
     products.get(id)?.seller_id === userId &&
     !!auth.users.get(userId)?.email_confirmed_at;
+  /** Decide qué publicación expone este transporte local según propietario y estado. */
   const readable = (product, userId) =>
     product.seller_id === userId ||
     (!product.deleted_at &&
       !product.hidden_at &&
       ["activa", "vendida"].includes(product.status));
+  /** Completa las relaciones de una publicación con fotos, categoría, ciudad y perfil sintéticos. */
   const joined = (product) => ({
     ...product,
     product_images: [...images.values()]
@@ -73,6 +86,7 @@ export function createProductFixture() {
     cities: cities.find((item) => item.id === product.city_id),
     profiles: { ...auth.profiles.get(product.seller_id) },
   });
+  /** Inserta una publicación sintética en memoria y devuelve el registro para preparar el escenario. */
   const addProduct = (fields = {}) => {
     const date = timestamp();
     const id = crypto.randomUUID();
@@ -98,6 +112,7 @@ export function createProductFixture() {
     products.set(id, product);
     return product;
   };
+  /** Asocia una imagen sintética al producto y registra su ruta en el almacenamiento local de prueba. */
   const addImage = (product, position = 0) => {
     const path = `${product.seller_id}/${product.id}/${crypto.randomUUID()}.png`;
     auth.files.add(path);
@@ -111,6 +126,7 @@ export function createProductFixture() {
     images.set(image.id, image);
     return image;
   };
+  /** Interpreta los filtros PostgREST usados por las pruebas sobre una colección en memoria. */
   function filter(rows, params) {
     return rows.filter((row) =>
       [...params].every(([key, value]) => {
@@ -130,6 +146,7 @@ export function createProductFixture() {
       }),
     );
   }
+  /** Responde al contrato HTTP del SDK con mapas y permisos simulados; la seguridad efectiva se verifica además en SQL. */
   async function fetchFixture(input, options = {}) {
     const url = new URL(
       typeof input === "string" || input instanceof URL ? input : input.url,
@@ -155,11 +172,17 @@ export function createProductFixture() {
       ).sub;
     } catch {}
     requests.push({ url, method, body, headers });
-    if(url.pathname==="/functions/v1/process-image" && body instanceof FormData && body.get("bucket")==="product-images") {
-      const productId=String(body.get("product_id"));
-      if(!owner(productId,userId)||++uploads===failure.uploadAt)return error();
-      const path=`${userId}/${productId}/${crypto.randomUUID()}.webp`;
-      auth.files.add(path);return response({path,bytes:100,contentType:"image/webp"});
+    if (
+      url.pathname === "/functions/v1/process-image" &&
+      body instanceof FormData &&
+      body.get("bucket") === "product-images"
+    ) {
+      const productId = String(body.get("product_id"));
+      if (!owner(productId, userId) || ++uploads === failure.uploadAt)
+        return error();
+      const path = `${userId}/${productId}/${crypto.randomUUID()}.webp`;
+      auth.files.add(path);
+      return response({ path, bytes: 100, contentType: "image/webp" });
     }
     if (url.pathname === "/rest/v1/categories") return response(categories);
     if (url.pathname === "/rest/v1/cities") return response(cities);

@@ -1,3 +1,8 @@
+/**
+ * src/data/demo.ts
+ * Tipos y datos de la demostración histórica. No contiene cuentas reales ni se utiliza para rellenar el catálogo conectado a Supabase.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 export type ProductStatus = "activa" | "pausada" | "vendida";
 export type Visual =
   | "headphones"

@@ -1,9 +1,15 @@
+/**
+ * src/app/useRemoteProfile.ts
+ * Carga del perfil remoto y renovación de su avatar. Reacciona a cambios de cuenta/perfil y limpia temporizadores y listeners al desmontarse.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import { useEffect, useState } from "react";
 import { getSupabase } from "../lib/supabase/client";
 import { createProfileService } from "../lib/supabase/profiles";
 import type { RemoteProfile } from "../lib/supabase/profiles";
 import { useAuth } from "./useAuth";
 
+/** Obtiene el perfil público cuando cambia la identidad o la revisión del perfil, descartando respuestas antiguas. */
 export function useRemoteProfile(id: string | undefined) {
   const { configured, profileRevision } = useAuth();
   const [attempt, setAttempt] = useState(0);
@@ -53,10 +59,12 @@ export function useRemoteProfile(id: string | undefined) {
   }, [id, configured, attempt, profileRevision]);
   return {
     ...(state.id === id ? state : { loading: !!id, profile: null, error: "" }),
+    /** Solicita otra carga del recurso actual; la clave de consulta y cuenta determina qué respuesta puede mostrarse. */
     reload: () => setAttempt((value) => value + 1),
   };
 }
 
+/** Genera y renueva el enlace temporal del avatar; elimina temporizadores y listeners al desmontarse. */
 export function useAvatarUrl(path: string | null | undefined) {
   const [image, setImage] = useState({ path, url: "" });
   useEffect(() => {
@@ -65,6 +73,7 @@ export function useAvatarUrl(path: string | null | undefined) {
       return;
     }
     let active = true;
+    /** Renueva el recurso remoto correspondiente y evita que una respuesta de un perfil anterior se muestre en la cuenta actual. */
     const refresh = () => {
       void createProfileService(getSupabase())
         .avatarUrl(path)

@@ -1,7 +1,13 @@
+/**
+ * src/pages/HomePage.tsx
+ * Inicio del marketplace. Presenta búsqueda, acceso por categorías, publicaciones recientes reales y el recorrido para vender un producto.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import { Link } from "react-router";
 import { categories } from "../config/market";
 import { Icon } from "../components/Icon";
 import { SearchForm } from "../components/SearchForm";
+import { MarketplaceArtwork } from "../components/MarketplaceArtwork";
 import { productService, useProductResource } from "../app/useProducts";
 import {
   CatalogEmpty,
@@ -9,6 +15,7 @@ import {
   ResourceState,
 } from "../components/Listing";
 
+/** Consulta productos recientes reales y presenta los accesos principales de búsqueda, categorías y venta. */
 export function HomePage() {
   const recent = useProductResource("home", () =>
     productService().catalog(new URLSearchParams()),
@@ -17,16 +24,14 @@ export function HomePage() {
     <div className="container home-page">
       <section className="hero">
         <div className="hero-copy">
-          <p className="eyebrow">
-            <span className="status-dot" /> CONECTAMOS BOLIVIA
-          </p>
+          <p className="eyebrow hero-eyebrow">DE MANO EN MANO, EN BOLIVIA</p>
           <h1>
-            Eso que buscas.
+            Buenos hallazgos.
             <br />
-            Eso que <em>ya tienes.</em>
+            Nuevas <em>historias.</em>
           </h1>
           <p className="hero-description">
-            Encuentra algo para ti o dale una nueva historia a lo que ya no
+            Encuentra eso que necesitas. Dale una segunda vida a lo que ya no
             usas. Compra y vende cerca de ti.
           </p>
           <SearchForm className="search-form">
@@ -42,41 +47,41 @@ export function HomePage() {
               placeholder="¿Qué estás buscando?"
             />
             <button className="button button-dark" type="submit">
-              Buscar <Icon name="arrow" size={18} />
+              Buscar
             </button>
           </SearchForm>
+          <div className="hero-popular">
+            <span>Empieza por</span>
+            <Link to="/explorar?categoria=tecnologia">Tecnología</Link>
+            <Link to="/explorar?categoria=hogar">Hogar</Link>
+            <Link to="/explorar?categoria=deportes">Deportes</Link>
+          </div>
           <p className="hero-caption">
             Productos nuevos y usados <span>·</span> Precios en bolivianos
           </p>
         </div>
-        <div className="hero-art" aria-hidden="true">
-          <div className="orbit orbit-one" />
-          <div className="orbit orbit-two" />
-          <span className="art-note">
-            ALGO BUENO
-            <br />
-            ESTÁ POR PASAR.
-          </span>
-          <div className="art-card art-card-back">
-            <Icon name="bag" size={76} />
-            <span>Una nueva oportunidad</span>
-          </div>
-          <div className="art-card art-card-front">
-            <div className="art-label">NUEVAS HISTORIAS</div>
-            <Icon name="box" size={94} />
-            <span>
-              Lo tuyo puede ser
-              <br />
-              <strong>el próximo hallazgo.</strong>
-            </span>
-          </div>
-          <span className="art-sticker">
-            De mano
-            <br />
-            en mano ↗
+        <MarketplaceArtwork />
+      </section>
+      <div className="market-benefits">
+        <div>
+          <Icon name="pin" />
+          <span>
+            <strong>Encuentra cerca de ti</strong>Filtra por tu ciudad.
           </span>
         </div>
-      </section>
+        <div>
+          <Icon name="message" />
+          <span>
+            <strong>Habla con el vendedor</strong>Resuelve tus dudas en el chat.
+          </span>
+        </div>
+        <Link to="/seguridad">
+          <Icon name="shield" />
+          <span>
+            <strong>Compra con información</strong>Revisa nuestros consejos.
+          </span>
+        </Link>
+      </div>
       <section
         className="categories-section"
         aria-labelledby="categories-heading"
@@ -87,7 +92,7 @@ export function HomePage() {
             <h2 id="categories-heading">Encuentra tu próximo hallazgo</h2>
           </div>
           <Link className="text-link" to="/explorar">
-            Explorar todo <Icon name="arrow" size={18} />
+            Explorar todo
           </Link>
         </div>
         <div className="category-grid">
@@ -101,7 +106,6 @@ export function HomePage() {
                 <Icon name={category.icon} size={27} />
               </span>
               <span>{category.name}</span>
-              <Icon name="arrow" size={17} />
             </Link>
           ))}
         </div>
@@ -113,7 +117,7 @@ export function HomePage() {
             <h2 id="recent-heading">Recién llegados a TradeNet</h2>
           </div>
           <Link className="text-link" to="/explorar">
-            Ver todos <Icon name="arrow" size={18} />
+            Ver todos
           </Link>
         </div>
         <ResourceState {...recent} />

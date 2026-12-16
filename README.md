@@ -2,6 +2,8 @@
 
 Marketplace web en español, desarrollado en este repositorio desde VS Code con React y Supabase.
 
+La actualización del **13 de diciembre** mejora la navegación, búsqueda, filtros, tarjetas y lectura en celular. Consulta las [referencias y decisiones de UX/UI](docs/mejoras-ux-ui.md). Para mantenimiento, la [guía del código](docs/guia-codigo/README.md) explica arquitectura, recorridos e inventario de archivos, y acompaña los comentarios en español del código fuente.
+
 ## Estado del proyecto
 
 La **fase 7: favoritos y mensajería** ya está implementada. Las cuentas, perfiles, publicaciones, fotos, favoritos y conversaciones usan Supabase. Se pueden guardar productos y conversar con su vendedor, con historial privado y actualización automática cada cinco segundos mientras la pestaña esté visible.

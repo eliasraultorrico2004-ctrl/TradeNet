@@ -1,3 +1,8 @@
+/**
+ * src/pages/AuthPage.tsx
+ * Pantallas de ingreso, registro, recuperación y confirmación. Conservan el destino interno y coordinan validaciones, CAPTCHA y respuestas de Auth.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
@@ -37,6 +42,7 @@ const copy = {
   },
 };
 
+/** Selecciona el formulario de Auth, valida entradas y conserva el retorno interno después del ingreso. */
 export function AuthPage({ kind }: { kind: AuthKind }) {
   const auth = useAuth();
   const [visible, setVisible] = useState(false);
@@ -55,6 +61,7 @@ export function AuthPage({ kind }: { kind: AuthKind }) {
   const sessionReady = auth.status === "ready";
   const passwordAllowed = !!auth.session && sessionReady && !auth.callbackError;
 
+  /** Valida el formulario de la variante activa y coordina CAPTCHA, operación Auth y retorno seguro. */
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || !auth.configured || !sessionReady) return;
@@ -88,7 +95,9 @@ export function AuthPage({ kind }: { kind: AuthKind }) {
     }
     if (isPassword && !passwordAllowed) return;
     if (!isPassword && captchaSiteKey && !captchaToken) {
-      setError(true); setNotice("Completa la verificación de seguridad antes de continuar."); return;
+      setError(true);
+      setNotice("Completa la verificación de seguridad antes de continuar.");
+      return;
     }
     setBusy(true);
     setNotice("");
@@ -97,7 +106,12 @@ export function AuthPage({ kind }: { kind: AuthKind }) {
       const accounts = createAccountService(getSupabase());
       const email = String(fields.get("email") ?? "");
       if (resend) {
-        await accounts.resendConfirmation(email, window.location.origin, next, captchaToken || undefined);
+        await accounts.resendConfirmation(
+          email,
+          window.location.origin,
+          next,
+          captchaToken || undefined,
+        );
         setNotice(
           "Si tu cuenta necesita confirmación, recibirás un nuevo enlace. Revisa también la carpeta de correo no deseado.",
         );
@@ -122,7 +136,11 @@ export function AuthPage({ kind }: { kind: AuthKind }) {
         auth.clearCallbackError();
         navigate(next, { replace: true });
       } else if (kind === "recover") {
-        await accounts.recover(email, window.location.origin, captchaToken || undefined);
+        await accounts.recover(
+          email,
+          window.location.origin,
+          captchaToken || undefined,
+        );
         setSent(true);
         setNotice(
           "Si existe una cuenta con ese correo, recibirás un enlace para elegir una nueva contraseña. Revisa también el correo no deseado.",
@@ -142,7 +160,8 @@ export function AuthPage({ kind }: { kind: AuthKind }) {
       setError(true);
       setNotice(authErrorMessage(cause));
     } finally {
-      setCaptchaToken(""); setCaptchaRevision((value) => value + 1);
+      setCaptchaToken("");
+      setCaptchaRevision((value) => value + 1);
       setBusy(false);
     }
   }
@@ -302,8 +321,14 @@ export function AuthPage({ kind }: { kind: AuthKind }) {
                   Olvidé mi contraseña
                 </Link>
               )}
-              {!isPassword && <Captcha onToken={setCaptchaToken} revision={captchaRevision} />}
-              <button className="button button-dark full-width" type="submit" disabled={!isPassword && !!captchaSiteKey && !captchaToken}>
+              {!isPassword && (
+                <Captcha onToken={setCaptchaToken} revision={captchaRevision} />
+              )}
+              <button
+                className="button button-dark full-width"
+                type="submit"
+                disabled={!isPassword && !!captchaSiteKey && !captchaToken}
+              >
                 {busy ? "Procesando…" : text.button}
                 <Icon name="arrow" size={18} />
               </button>
@@ -356,6 +381,7 @@ export function AuthPage({ kind }: { kind: AuthKind }) {
   );
 }
 
+/** Presenta confirmación o error del enlace de correo y ofrece el siguiente paso para entrar. */
 export function ConfirmationPage() {
   const auth = useAuth();
   const [params] = useSearchParams();

@@ -1,3 +1,8 @@
+/**
+ * src/components/Safety.tsx
+ * Controles de reporte y bloqueo. Presentan formularios y errores; las funciones SQL validan identidad, objetivo, frecuencia y permisos.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import { useState } from "react";
 import { Link } from "react-router";
 import { useAuth } from "../app/useAuth";
@@ -7,6 +12,7 @@ import { Dialog, Notice } from "./Ui";
 import { rateLimitMessage } from "../lib/rate-limit";
 
 type ReportProps = { type: "product" | "message"; id: string };
+/** Muestra el acceso a reportar un objetivo y abre el editor sin enviar nada hasta confirmar el formulario. */
 export function ReportControl(props: ReportProps) {
   const { session } = useAuth();
   if (!session) {
@@ -23,6 +29,7 @@ export function ReportControl(props: ReportProps) {
     />
   );
 }
+/** Recoge motivo y detalle del reporte, gestiona el envío y conserva los datos ante errores. */
 function ReportEditor({ type, id }: ReportProps) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -66,7 +73,8 @@ function ReportEditor({ type, id }: ReportProps) {
               } catch (cause) {
                 setError(true);
                 setResult(
-                  rateLimitMessage(cause) ?? "No pudimos enviar el reporte. Revisa tu sesión y vuelve a intentar.",
+                  rateLimitMessage(cause) ??
+                    "No pudimos enviar el reporte. Revisa tu sesión y vuelve a intentar.",
                 );
               } finally {
                 setBusy(false);
@@ -74,7 +82,8 @@ function ReportEditor({ type, id }: ReportProps) {
             }}
           >
             <label className="field">
-              Motivo<select
+              Motivo
+              <select
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
               >
@@ -85,7 +94,8 @@ function ReportEditor({ type, id }: ReportProps) {
               </select>
             </label>
             <label className="field">
-              Detalles<textarea
+              Detalles
+              <textarea
                 value={detail}
                 onChange={(e) => setDetail(e.target.value)}
                 maxLength={1000}
@@ -107,11 +117,13 @@ function ReportEditor({ type, id }: ReportProps) {
   );
 }
 type BlockProps = { id: string; onChange?: () => void };
+/** Permite abrir la acción de bloqueo con el estado del otro usuario. */
 export function BlockControl(props: BlockProps) {
   const { session } = useAuth();
   if (!session || session.user.id === props.id) return null;
   return <BlockEditor key={`${session.user.id}:${props.id}`} {...props} />;
 }
+/** Confirma el cambio de bloqueo y comunica su resultado sin atribuir permisos al cliente. */
 function BlockEditor({ id, onChange }: BlockProps) {
   const resource = useSocialQuery(
     `block:${id}`,

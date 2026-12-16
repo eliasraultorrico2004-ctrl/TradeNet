@@ -1,3 +1,8 @@
+/**
+ * src/pages/MessagesPage.tsx
+ * Bandeja y conversación privada. Separa la selección del hilo, historial y formulario; conserva el texto al fallar y evita duplicar un reintento.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import { useLayoutEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, NavLink, useParams } from "react-router";
@@ -14,11 +19,13 @@ import { BlockControl, ReportControl } from "../components/Safety";
 import { safetyService } from "../app/useSafety";
 import { SafeText } from "../components/SafeText";
 
+/** Formatea fecha y hora del mensaje con el idioma de Bolivia. */
 const dateTime = (value: string) =>
   new Intl.DateTimeFormat("es-BO", {
     dateStyle: "short",
     timeStyle: "short",
   }).format(new Date(value));
+/** Elige al otro participante del hilo respecto de la sesión y presenta su nombre y avatar público. */
 function Participant({ conversation }: { conversation: Conversation }) {
   const { session } = useAuth();
   const other =
@@ -39,6 +46,7 @@ function Participant({ conversation }: { conversation: Conversation }) {
     </>
   );
 }
+/** Carga la bandeja paginada y monta el hilo seleccionado con una clave que incluye cuenta e ID. */
 export function MessagesPage() {
   const { id } = useParams();
   const { session } = useAuth();
@@ -102,6 +110,7 @@ export function MessagesPage() {
   );
 }
 
+/** Comprueba acceso al hilo antes de montar el chat y muestra un estado genérico si no está disponible. */
 function SelectedConversation({ id }: { id: string }) {
   const resource = useSocialQuery(`conversation:${id}`, () =>
     socialService().conversation(id),
@@ -127,15 +136,24 @@ function SelectedConversation({ id }: { id: string }) {
   );
 }
 
+/** Combina historial y formulario, conserva el nonce del intento y controla desplazamiento sin interrumpir la lectura de mensajes anteriores. */
 function Chat({ conversation }: { conversation: Conversation }) {
   const { session } = useAuth();
   const history = useMessages(conversation.id);
-  const otherId=conversation.buyer_id===session?.user.id?conversation.seller_id:conversation.buyer_id;
-  const contact=useSocialQuery(`chat-contact:${otherId}`,()=>safetyService().contact(otherId),5000);
+  const otherId =
+    conversation.buyer_id === session?.user.id
+      ? conversation.seller_id
+      : conversation.buyer_id;
+  const contact = useSocialQuery(
+    `chat-contact:${otherId}`,
+    () => safetyService().contact(otherId),
+    5000,
+  );
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const pending = useRef<{ text: string; nonce: string } | null>(null);
+  // El nonce sobrevive al render y al error de red, para reconocer la escritura ya confirmada.
   const lock = useRef(false);
   const mounted = useRef(true);
   useLayoutEffect(() => {
@@ -146,6 +164,7 @@ function Chat({ conversation }: { conversation: Conversation }) {
   }, []);
   const list = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
+  // Solo desplazar al final cuando se estaba leyendo allí; al cargar anteriores se compensa la altura.
   const prepend = useRef<{ height: number; top: number } | null>(null);
   useLayoutEffect(() => {
     const el = list.current;
@@ -162,9 +181,10 @@ function Chat({ conversation }: { conversation: Conversation }) {
     history.items.length,
     history.busy,
   ]);
+  /** Recorta texto, reutiliza el nonce si se reintenta el mismo envío y limpia el formulario únicamente después de confirmar su persistencia. */
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (lock.current || !draft.trim() || contact.data!==true) return;
+    if (lock.current || !draft.trim() || contact.data !== true) return;
     const text = draft.trim();
     if (!pending.current || pending.current.text !== text)
       pending.current = { text, nonce: crypto.randomUUID() };
@@ -211,7 +231,10 @@ function Chat({ conversation }: { conversation: Conversation }) {
           <span>Publicación no disponible · Puedes seguir conversando.</span>
         )}
       </div>
-      <p className="chat-security-tip">Cuida tu cuenta: no compartas contraseñas ni códigos. Revisa el dominio antes de abrir un enlace y reporta solicitudes sospechosas.</p>
+      <p className="chat-security-tip">
+        Cuida tu cuenta: no compartas contraseñas ni códigos. Revisa el dominio
+        antes de abrir un enlace y reporta solicitudes sospechosas.
+      </p>
       <ResourceState
         loading={history.loading}
         error={history.error}
@@ -253,8 +276,12 @@ function Chat({ conversation }: { conversation: Conversation }) {
             className={`message-bubble ${message.sender_id === session?.user.id ? "mine" : ""}`}
             key={message.id}
           >
-            <p><SafeText>{message.body}</SafeText></p>
-            {message.sender_id!==session?.user.id&&<ReportControl type="message" id={message.id}/>}
+            <p>
+              <SafeText>{message.body}</SafeText>
+            </p>
+            {message.sender_id !== session?.user.id && (
+              <ReportControl type="message" id={message.id} />
+            )}
             <time dateTime={message.created_at}>
               {dateTime(message.created_at)}
             </time>
@@ -271,9 +298,21 @@ function Chat({ conversation }: { conversation: Conversation }) {
           {error} Vuelve a enviar el mismo texto para reintentar.
         </Notice>
       )}
-      <BlockControl id={otherId} onChange={contact.reload}/>
-      {contact.data===false&&<Notice>El contacto no está disponible. Puedes consultar el historial y reportar mensajes.</Notice>}
-      {contact.error&&<Notice error>No pudimos verificar el contacto. <button className="subtle-button" onClick={contact.reload}>Reintentar</button></Notice>}
+      <BlockControl id={otherId} onChange={contact.reload} />
+      {contact.data === false && (
+        <Notice>
+          El contacto no está disponible. Puedes consultar el historial y
+          reportar mensajes.
+        </Notice>
+      )}
+      {contact.error && (
+        <Notice error>
+          No pudimos verificar el contacto.{" "}
+          <button className="subtle-button" onClick={contact.reload}>
+            Reintentar
+          </button>
+        </Notice>
+      )}
       <form className="message-composer" onSubmit={submit}>
         <label className="sr-only" htmlFor="message-draft">
           Escribe un mensaje
@@ -281,7 +320,7 @@ function Chat({ conversation }: { conversation: Conversation }) {
         <textarea
           id="message-draft"
           value={draft}
-          disabled={busy || contact.data!==true}
+          disabled={busy || contact.data !== true}
           onChange={(event) => setDraft(event.target.value)}
           maxLength={2000}
           rows={2}
@@ -305,7 +344,7 @@ function Chat({ conversation }: { conversation: Conversation }) {
           </span>
           <button
             className="button button-dark button-small"
-            disabled={busy || !draft.trim() || contact.data!==true}
+            disabled={busy || !draft.trim() || contact.data !== true}
             type="submit"
           >
             {busy ? "Enviando…" : "Enviar"}

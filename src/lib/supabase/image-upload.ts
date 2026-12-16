@@ -1,8 +1,14 @@
+/**
+ * src/lib/supabase/image-upload.ts
+ * Cliente de la Edge Function process-image. Envía FormData con la sesión vigente y traduce errores de formato, cuota y frecuencia a la interfaz.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "./database.types";
 import { rateLimitMessage } from "../rate-limit.ts";
 export class ImageUploadError extends Error {}
 
+/** Envía la imagen a process-image y comprueba la ruta devuelta; traduce cuotas y errores a mensajes de la interfaz. */
 export async function uploadProcessedImage(
   client: SupabaseClient<Database>,
   bucket: "avatars" | "product-images",
@@ -21,9 +27,13 @@ export async function uploadProcessedImage(
       const response = result.error.context;
       if (response instanceof Response) {
         const data = await response.json();
-        message = rateLimitMessage(data) ?? (typeof data.error === "string" ? data.error : message);
+        message =
+          rateLimitMessage(data) ??
+          (typeof data.error === "string" ? data.error : message);
       }
-    } catch { /* generic message */ }
+    } catch {
+      /* generic message */
+    }
     throw new ImageUploadError(message);
   }
   if (typeof result.data?.path !== "string") {

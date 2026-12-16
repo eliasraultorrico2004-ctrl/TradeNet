@@ -1,10 +1,17 @@
+-- supabase/migrations/20261127222845_action_rate_limits.sql
+-- Ventanas móviles de frecuencia por cuenta y acción. Los triggers y la RPC de imágenes impiden eludir el límite usando REST directamente.
+-- Historial aplicado: los comentarios son explicativos; los cambios de comportamiento requieren otra migración.
+-- Guía completa: docs/guia-codigo/README.md.
+
 -- Exact sliding windows; successful writes cannot bypass limits through REST/RPC.
+-- Eventos privados que permiten comprobar ventanas móviles exactas por cuenta y operación.
 create table tradenet_private.action_rate_events (
   id bigint generated always as identity primary key,
   user_id uuid not null references auth.users(id) on delete cascade,
   action text not null check (action in ('message','conversation','product_create','product_edit','report','image')),
   occurred_at timestamptz not null
 );
+-- Índice action_rate_events_recent: apoya las consultas o unicidad declaradas en sus columnas y condición.
 create index action_rate_events_recent on tradenet_private.action_rate_events(user_id, action, occurred_at);
 alter table tradenet_private.action_rate_events enable row level security;
 revoke all on tradenet_private.action_rate_events from public, anon, authenticated, service_role;
@@ -12,6 +19,7 @@ revoke all on sequence tradenet_private.action_rate_events_id_seq from public, a
 
 -- Returns 0 if admitted, otherwise the earliest safe retry delay (seconds).
 -- Only trusted triggers and the service-only image wrapper can invoke this helper.
+-- Serializa por usuario/acción y comprueba la ventana móvil; devuelve cero si admite o segundos hasta el siguiente intento seguro. Implementación interna: revisar SECURITY y search_path antes de reutilizarla.
 create function tradenet_private.consume_action_rate(p_user uuid, p_action text) returns integer
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -55,6 +63,7 @@ begin
 end; $$;
 revoke all on function tradenet_private.consume_action_rate(uuid,text) from public,anon,authenticated,service_role;
 
+-- Aplica los límites desde triggers, incluso si el cliente evita los formularios de React. Implementación interna: revisar SECURITY y search_path antes de reutilizarla.
 create function tradenet_private.enforce_action_rate() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare v_actor uuid; v_action text; v_retry integer;
@@ -92,19 +101,27 @@ end; $$;
 revoke all on function tradenet_private.enforce_action_rate() from public,anon,authenticated,service_role;
 
 -- AFTER triggers only charge inserted rows: ON CONFLICT retries remain idempotent.
+-- Trigger messages_rate_limit: aplica la regla en PostgreSQL aunque la operación no pase por React.
 create trigger messages_rate_limit after insert on public.messages for each row execute function tradenet_private.enforce_action_rate();
+-- Trigger conversations_rate_limit: aplica la regla en PostgreSQL aunque la operación no pase por React.
 create trigger conversations_rate_limit after insert on public.conversations for each row execute function tradenet_private.enforce_action_rate();
+-- Trigger products_rate_limit: aplica la regla en PostgreSQL aunque la operación no pase por React.
 create trigger products_rate_limit after insert or update on public.products for each row execute function tradenet_private.enforce_action_rate();
+-- Trigger product_images_rate_limit: aplica la regla en PostgreSQL aunque la operación no pase por React.
 create trigger product_images_rate_limit after insert or update or delete on public.product_images for each row execute function tradenet_private.enforce_action_rate();
+-- Trigger safety_reports_rate_limit: aplica la regla en PostgreSQL aunque la operación no pase por React.
 create trigger safety_reports_rate_limit after insert on public.safety_reports for each row execute function tradenet_private.enforce_action_rate();
+-- Trigger legacy_reports_rate_limit: aplica la regla en PostgreSQL aunque la operación no pase por React.
 create trigger legacy_reports_rate_limit after insert on public.reports for each row execute function tradenet_private.enforce_action_rate();
 
 -- This RPC is service-only; the Edge Function derives p_user from verified Auth.
 -- Keep SECURITY DEFINER code in the unexposed schema, not in the public wrapper.
+-- Reserva frecuencia antes de leer o decodificar la imagen; solo puede invocarla el servicio autorizado. Implementación interna: revisar SECURITY y search_path antes de reutilizarla.
 create function tradenet_private.consume_image_rate_limit(p_user uuid) returns integer
 language sql security definer set search_path = '' as $$
   select tradenet_private.consume_action_rate(p_user,'image');
 $$;
+-- Reserva frecuencia antes de leer o decodificar la imagen; solo puede invocarla el servicio autorizado. El permiso EXECUTE se fija explícitamente más abajo.
 create function public.consume_image_rate_limit(p_user uuid) returns integer
 language sql security invoker set search_path = '' as $$
   select tradenet_private.consume_image_rate_limit(p_user);

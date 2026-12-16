@@ -1,14 +1,21 @@
+-- supabase/migrations/20261110232046_product_catalog.sql
+-- Búsqueda indexada y guardado transaccional de datos y fotos con control de concurrencia por updated_at.
+-- Historial aplicado: los comentarios son explicativos; los cambios de comportamiento requieren otra migración.
+-- Guía completa: docs/guia-codigo/README.md.
+
 -- Search stays in PostgreSQL: all filters and pagination apply to real rows under RLS.
 create schema if not exists extensions;
 create extension if not exists pg_trgm with schema extensions;
 alter table public.products add column search_text text generated always as (
   translate(lower(title || ' ' || description), 'áéíóúüñ', 'aeiouun')
 ) stored;
+-- Índice products_public_search_idx: apoya las consultas o unicidad declaradas en sus columnas y condición.
 create index products_public_search_idx on public.products using gin(search_text extensions.gin_trgm_ops)
   where status = 'activa' and hidden_at is null and deleted_at is null;
 
 -- Replacing a photo is allowed only with an existing file owned by this product's seller.
 -- Keep the last-image guard and all previous invariants.
+-- Comprueba ruta, existencia, propiedad y cantidad de fotos y conserva la invariante de última imagen de un artículo publicado. Implementación interna: revisar SECURITY y search_path antes de reutilizarla.
 create or replace function tradenet_private.guard_product_image() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare v_product public.products; v_id uuid;
@@ -32,6 +39,7 @@ grant update(storage_path) on public.product_images to authenticated;
 
 -- One transaction commits text, cover, photo membership/order and final publication status.
 -- Invoker rights retain the same ownership policies as ordinary API calls.
+-- Guarda datos, pertenencia/orden de fotos y estado en una transacción. Bloquea la fila y rechaza una versión updated_at antigua. El permiso EXECUTE se fija explícitamente más abajo.
 create function public.save_product_details(
   p_product_id uuid, p_title text, p_description text, p_category_id text, p_city_id text,
   p_price numeric, p_condition text, p_paths text[], p_status text,

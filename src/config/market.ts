@@ -1,3 +1,8 @@
+/**
+ * src/config/market.ts
+ * Configuración del mercado: Bolivia, bolivianos, formato regional y categorías. Los IDs coinciden con los datos de referencia en PostgreSQL.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 export const market = {
   name: "TradeNet",
   country: "Bolivia",

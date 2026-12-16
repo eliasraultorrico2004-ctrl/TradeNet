@@ -1,3 +1,8 @@
+/**
+ * src/components/AccountLayout.tsx
+ * Contenedor del espacio personal. Presenta identidad, navegación y acceso a moderación cuando el estado autorizado del servidor lo permite.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import { NavLink } from "react-router";
 import type { ReactNode } from "react";
 import { useAuth } from "../app/useAuth";
@@ -6,11 +11,11 @@ import { Avatar } from "./Ui";
 import { useSocialQuery } from "../app/useSocial";
 import { safetyService } from "../app/useSafety";
 
+/** Monta el menú del espacio personal y el contenido recibido; el acceso administrativo procede del estado del servidor. */
 export function AccountLayout({ children }: { children: ReactNode }) {
   const { session } = useAuth();
-  const safety = useSocialQuery(
-    "account-navigation",
-    () => safetyService().status(),
+  const safety = useSocialQuery("account-navigation", () =>
+    safetyService().status(),
   );
   const remote = useRemoteProfile(session?.user.id);
   const avatar = useAvatarUrl(remote.profile?.avatar_path);

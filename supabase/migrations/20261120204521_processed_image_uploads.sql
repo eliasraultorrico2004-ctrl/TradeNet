@@ -1,11 +1,18 @@
+-- supabase/migrations/20261120204521_processed_image_uploads.sql
+-- Cuotas y reservas de imágenes procesadas. La Edge Function es la entrada autorizada de bytes nuevos; no se reescriben archivos existentes.
+-- Historial aplicado: los comentarios son explicativos; los cambios de comportamiento requieren otra migración.
+-- Guía completa: docs/guia-codigo/README.md.
+
 -- New bytes only enter via the authenticated image Edge Function.
 -- Existing linked images remain readable. No existing bytes are rewritten here.
+-- Reservas y archivos contabilizados por cuenta para aplicar cuotas de cantidad y bytes.
 create table tradenet_private.image_assets (
   bucket_id text not null check(bucket_id in ('avatars','product-images')),
   path text not null, user_id uuid not null references auth.users(id) on delete cascade,
   bytes bigint not null check(bytes between 1 and 5242880),
   created_at timestamptz not null default now(), primary key(bucket_id,path)
 );
+-- Índice image_assets_owner: apoya las consultas o unicidad declaradas en sus columnas y condición.
 create index image_assets_owner on tradenet_private.image_assets(user_id);
 alter table tradenet_private.image_assets enable row level security;
 revoke all on tradenet_private.image_assets from public,anon,authenticated;
@@ -16,6 +23,7 @@ select o.bucket_id,o.name,p.id,least(5242880,greatest(1,coalesce((to_jsonb(o)->'
 from storage.objects o join public.profiles p on p.id::text=split_part(o.name,'/',1)
 where o.bucket_id in ('avatars','product-images');
 
+-- Valida identidad, pertenencia y cuota; reserva una ruta UUID WebP bajo bloqueo transaccional para impedir sobreconsumo concurrente. Implementación interna: revisar SECURITY y search_path antes de reutilizarla.
 create function tradenet_private.reserve_image_upload(p_user uuid,p_bucket text,p_product uuid,p_bytes bigint) returns text
 language plpgsql security definer set search_path='' as $$
 declare v_path text; v_count bigint; v_total bigint;
@@ -36,26 +44,33 @@ begin
   insert into tradenet_private.image_assets(bucket_id,path,user_id,bytes) values(p_bucket,v_path,p_user,p_bytes);
   return v_path;
 end; $$;
+-- Valida identidad, pertenencia y cuota; reserva una ruta UUID WebP bajo bloqueo transaccional para impedir sobreconsumo concurrente. El permiso EXECUTE se fija explícitamente más abajo.
 create function public.reserve_image_upload(p_user uuid,p_bucket text,p_product uuid,p_bytes bigint) returns text
 language sql security invoker set search_path='' as $$ select tradenet_private.reserve_image_upload(p_user,p_bucket,p_product,p_bytes); $$;
+-- Libera una reserva fallida únicamente cuando no existe el objeto de Storage correspondiente. Implementación interna: revisar SECURITY y search_path antes de reutilizarla.
 create function tradenet_private.cancel_image_upload(p_bucket text,p_path text) returns void
 language sql security definer set search_path='' as $$
   delete from tradenet_private.image_assets a where a.bucket_id=p_bucket and a.path=p_path
     and not exists(select 1 from storage.objects o where o.bucket_id=p_bucket and o.name=p_path);
 $$;
+-- Libera una reserva fallida únicamente cuando no existe el objeto de Storage correspondiente. El permiso EXECUTE se fija explícitamente más abajo.
 create function public.cancel_image_upload(p_bucket text,p_path text) returns void
 language sql security invoker set search_path='' as $$ select tradenet_private.cancel_image_upload(p_bucket,p_path); $$;
+-- Libera el registro de cuota después de eliminar físicamente el objeto de Storage. Implementación interna: revisar SECURITY y search_path antes de reutilizarla.
 create function tradenet_private.release_image_asset() returns trigger
 language plpgsql security definer set search_path='' as $$ begin
   delete from tradenet_private.image_assets where bucket_id=old.bucket_id and path=old.name;
   return old;
 end; $$;
+-- Trigger tradenet_release_image_asset: aplica la regla en PostgreSQL aunque la operación no pase por React.
 create trigger tradenet_release_image_asset after delete on storage.objects for each row execute function tradenet_private.release_image_asset();
+-- Devuelve consumo y máximos de archivos/bytes de la identidad actual. Implementación interna: revisar SECURITY y search_path antes de reutilizarla.
 create function tradenet_private.image_usage() returns jsonb
 language sql stable security definer set search_path='' as $$
   select jsonb_build_object('files',count(*),'bytes',coalesce(sum(bytes),0),'max_files',100,'max_bytes',104857600)
   from tradenet_private.image_assets where user_id=(select auth.uid());
 $$;
+-- Devuelve consumo y máximos de archivos/bytes de la identidad actual. El permiso EXECUTE se fija explícitamente más abajo.
 create function public.image_usage() returns jsonb
 language sql stable security invoker set search_path='' as $$ select tradenet_private.image_usage(); $$;
 revoke all on function tradenet_private.reserve_image_upload(uuid,text,uuid,bigint),tradenet_private.cancel_image_upload(text,text),tradenet_private.release_image_asset(),tradenet_private.image_usage() from public,anon,authenticated;

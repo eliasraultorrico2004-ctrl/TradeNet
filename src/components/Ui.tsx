@@ -1,8 +1,14 @@
+/**
+ * src/components/Ui.tsx
+ * Componentes de presentación compartidos: encabezados, avisos, estados vacíos, avatar y diálogo nativo. DataState pertenece a la antigua demostración.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import { useEffect, useId, useRef } from "react";
 import type { ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Icon } from "./Icon";
 
+/** Unifica el título principal, descripción y acción opcional de cada pantalla. */
 export function PageHeading({
   eyebrow = "TU COMUNIDAD, MÁS CERCA",
   title,
@@ -25,6 +31,7 @@ export function PageHeading({
     </div>
   );
 }
+/** Explica la ausencia de contenido y ofrece una acción de recuperación; permite elegir el nivel del encabezado. */
 export function EmptyState({
   title,
   description,
@@ -48,6 +55,7 @@ export function EmptyState({
     </div>
   );
 }
+/** Emite un aviso accesible como estado o alerta según la presencia de un error. */
 export function Notice({
   children,
   error = false,
@@ -64,6 +72,7 @@ export function Notice({
     </div>
   );
 }
+/** Simula carga, vacío o error mediante la URL en las pantallas históricas de demostración. */
 export function DataState({
   children,
   emptyTitle = "Todavía no hay nada por aquí",
@@ -125,6 +134,7 @@ export function DataState({
     );
   return <>{children}</>;
 }
+/** Muestra una fotografía o la inicial del nombre cuando no existe imagen. */
 export function Avatar({
   name,
   src = "",
@@ -144,6 +154,7 @@ export function Avatar({
     </span>
   );
 }
+/** Abre un diálogo modal nativo, vincula su título y devuelve el cierre a quien controla el estado. */
 export function Dialog({
   title,
   children,

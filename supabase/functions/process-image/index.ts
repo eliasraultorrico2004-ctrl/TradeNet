@@ -1,3 +1,8 @@
+/**
+ * supabase/functions/process-image/index.ts
+ * Entrada Deno de process-image. Inicializa WASM y dependencias del servidor y entrega peticiones al handler; la clave administrativa no llega al navegador.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import { createClient } from "@supabase/supabase-js";
 import { initializeImageMagick } from "@imagemagick/magick-wasm";
 import { processImage } from "./processor.ts";
@@ -15,6 +20,7 @@ const allowed = (Deno.env.get("IMAGE_ALLOWED_ORIGINS") ??
     value.trim()
   );
 let initialized: Promise<void> | undefined;
+/** Inicializa las dependencias de procesamiento antes de aceptar solicitudes de imágenes. */
 async function prepare(bytes: Uint8Array, avatar: boolean) {
   initialized ??= Deno.readFile(
     new URL(import.meta.resolve("@imagemagick/magick-wasm/magick.wasm")),

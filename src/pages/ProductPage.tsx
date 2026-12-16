@@ -1,3 +1,8 @@
+/**
+ * src/pages/ProductPage.tsx
+ * Detalle de publicación real: galería, precio, ubicación, vendedor, contacto, reporte y relacionados. Distingue productos propios y estados no disponibles.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import { sortedImages } from "../lib/supabase/products";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
@@ -23,6 +28,7 @@ import {
   ResourceState,
 } from "../components/Listing";
 
+/** Carga el producto por ID y distingue carga, error y ausencia antes de montar el detalle. */
 export function ProductPage() {
   const { id = "" } = useParams();
   const resource = useProductResource(`product:${id}`, () =>
@@ -52,6 +58,7 @@ export function ProductPage() {
   return <ProductDetail key={resource.data.id} product={resource.data} />;
 }
 
+/** Presenta fotos ordenadas, vendedor y acciones según propiedad y estado de la publicación. */
 function ProductDetail({ product }: { product: Listing }) {
   const { session } = useAuth();
   const [selected, setSelected] = useState(0);
@@ -131,13 +138,21 @@ function ProductDetail({ product }: { product: Listing }) {
             <Icon name="pin" size={17} />
             {product.cities?.name ?? "Bolivia"}, Bolivia
           </p>
+          {/* La acción principal precede a la información secundaria del vendedor. */}
+          <ProductSocial
+            key={session?.user.id ?? "visitor"}
+            id={product.id}
+            own={own}
+            available={availableProduct(product)}
+            sellerId={product.seller_id}
+          />
           <hr />
           <Link className="seller-card" to={`/usuarios/${product.seller_id}`}>
             <Avatar name={seller} src={avatar} />
             <div>
               <span>Publicado por</span>
               <strong>{seller}</strong>
-              <span>Ver perfil del vendedor ↗</span>
+              <span>Ver perfil del vendedor</span>
             </div>
           </Link>
           {own && (
@@ -149,19 +164,14 @@ function ProductDetail({ product }: { product: Listing }) {
               Editar mi publicación
             </Link>
           )}
-          <ProductSocial
-            key={session?.user.id ?? "visitor"}
-            id={product.id}
-            own={own}
-            available={availableProduct(product)}
-            sellerId={product.seller_id}
-          />
-          {!own&&<ReportControl type="product" id={product.id}/>}
+          {!own && <ReportControl type="product" id={product.id} />}
         </section>
       </div>
       <section className="description-section">
         <h2>Un poco más sobre este hallazgo</h2>
-        <p><SafeText key={product.id}>{product.description}</SafeText></p>
+        <p>
+          <SafeText key={product.id}>{product.description}</SafeText>
+        </p>
       </section>
       {related.data &&
         related.data.products.some((item) => item.id !== product.id) && (

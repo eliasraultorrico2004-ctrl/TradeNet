@@ -1,11 +1,18 @@
+/**
+ * scripts/helpers/safety-fixture.mjs
+ * Extensión del entorno local con reportes, bloqueos y administración sintética. Solo sirve para QA; no otorga privilegios en producción.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 // UI-only synthetic state. PostgreSQL authorization is tested separately.
 import { createSocialFixture } from "./social-fixture.mjs";
+/** Extiende el chat local con bloqueos, reportes y estado administrativo de prueba. */
 export function createSafetyFixture() {
   const base = createSocialFixture();
   const blocks = new Map();
   const reports = new Map();
   const restrictions = new Map();
   const events = [];
+  /** Serializa una respuesta HTTP del fixture con estado y cabeceras que espera el SDK real. */
   const reply = (data, status = 200, count) =>
     new Response(JSON.stringify(data), {
       status,
@@ -14,7 +21,9 @@ export function createSafetyFixture() {
         ...(count === undefined ? {} : { "content-range": `0-19/${count}` }),
       },
     });
+  /** Devuelve el rechazo de acceso del transporte simulado. */
   const deny = () => reply({ code: "42501", message: "Fixture denial" }, 403);
+  /** Enruta la petición del SDK a los endpoints sintéticos del fixture y aplica sus fallos de prueba. */
   const fetch = async (input, options = {}) => {
     const url = new URL(
       typeof input === "string" || input instanceof URL ? input : input.url,
@@ -36,9 +45,12 @@ export function createSafetyFixture() {
       ).sub;
     } catch {}
     const admin = user === base.firstUserId;
+    /** Consulta si el usuario actual tiene un bloqueo visible para ese objetivo. */
     const blocked = (a, b) =>
-      blocks.has(`${a}:${b}`) || blocks.has(`${b}:${a}`) ||
-      restrictions.has(a) || restrictions.has(b);
+      blocks.has(`${a}:${b}`) ||
+      blocks.has(`${b}:${a}`) ||
+      restrictions.has(a) ||
+      restrictions.has(b);
     if (url.pathname === "/rest/v1/rpc/account_safety_status") {
       return user
         ? reply({ suspended: restrictions.has(user), admin })
@@ -71,19 +83,22 @@ export function createSafetyFixture() {
         return reply(null);
       }
       return reply(
-        [...blocks.values()].filter((row) =>
-          row.blocker_id === user && (!target || row.blocked_id === target)
+        [...blocks.values()].filter(
+          (row) =>
+            row.blocker_id === user && (!target || row.blocked_id === target),
         ),
       );
     }
     if (
       url.pathname === "/rest/v1/profiles" &&
       url.searchParams.get("id")?.startsWith("in.")
-    ) return reply([...base.profiles.values()]);
+    )
+      return reply([...base.profiles.values()]);
     if (url.pathname === "/rest/v1/rpc/submit_safety_report") {
-      const target = body.p_type === "product"
-        ? base.products.get(body.p_target)
-        : base.messages.get(body.p_target);
+      const target =
+        body.p_type === "product"
+          ? base.products.get(body.p_target)
+          : base.messages.get(body.p_target);
       if (!user || !target) return deny();
       const id = crypto.randomUUID();
       reports.set(id, {
@@ -94,19 +109,21 @@ export function createSafetyFixture() {
         subject_id: target.seller_id ?? target.sender_id,
         reason: body.p_reason,
         detail: body.p_detail,
-        evidence: body.p_type === "product"
-          ? { title: target.title, description: target.description }
-          : { body: target.body },
+        evidence:
+          body.p_type === "product"
+            ? { title: target.title, description: target.description }
+            : { body: target.body },
         status: "pending",
         created_at: new Date().toISOString(),
       });
       return reply(id);
     }
     if (url.pathname === "/rest/v1/safety_reports") {
-      const rows = [...reports.values()].filter((r) =>
-        (admin || r.reporter_id === user) &&
-        (!url.searchParams.has("status") ||
-          `eq.${r.status}` === url.searchParams.get("status"))
+      const rows = [...reports.values()].filter(
+        (r) =>
+          (admin || r.reporter_id === user) &&
+          (!url.searchParams.has("status") ||
+            `eq.${r.status}` === url.searchParams.get("status")),
       );
       return reply(
         rows.slice(
@@ -120,14 +137,14 @@ export function createSafetyFixture() {
     if (url.pathname === "/rest/v1/rpc/safety_admin_overview") {
       return admin
         ? reply({
-          accounts: [...restrictions].map(([user_id, reason]) => ({
-            user_id,
-            reason,
-            display_name: base.profiles.get(user_id)?.display_name,
-          })),
-          products: [...base.products.values()].filter((p) => p.hidden_at),
-          events,
-        })
+            accounts: [...restrictions].map(([user_id, reason]) => ({
+              user_id,
+              reason,
+              display_name: base.profiles.get(user_id)?.display_name,
+            })),
+            products: [...base.products.values()].filter((p) => p.hidden_at),
+            events,
+          })
         : deny();
     }
     if (url.pathname === "/rest/v1/rpc/resolve_safety_report") {

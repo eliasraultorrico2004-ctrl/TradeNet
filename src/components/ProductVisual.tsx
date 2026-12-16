@@ -1,3 +1,8 @@
+/**
+ * src/components/ProductVisual.tsx
+ * Ilustraciones SVG de productos de la demostración histórica. Sustituye la ilustración por una foto cuando esta se proporciona.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import type { Product, Visual } from "../data/demo";
 
 const palette: Record<Visual, string> = {
@@ -12,6 +17,7 @@ const palette: Record<Visual, string> = {
   box: "#e5eadf",
 };
 
+/** Elige la ilustración de ejemplo o una fotografía y añade un nombre accesible a la imagen. */
 export function ProductVisual({
   product,
   photo,

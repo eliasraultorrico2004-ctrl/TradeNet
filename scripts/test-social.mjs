@@ -1,3 +1,8 @@
+/**
+ * scripts/test-social.mjs
+ * Pruebas de favoritos y mensajería con el SDK real. Incluye paginación, concurrencia, aislamiento y reintentos de una respuesta perdida.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createClient } from "@supabase/supabase-js";
@@ -8,8 +13,10 @@ import {
 import { createSocialFixture } from "./helpers/social-fixture.mjs";
 import { fixtureOrigin, fixtureKey } from "./helpers/auth-fixture.mjs";
 
+/** Prepara dependencias y datos de prueba aislados; no utiliza cuentas ni tablas del proyecto remoto. */
 function setup() {
   const fixture = createSocialFixture();
+  /** Crea un cliente SDK independiente para probar usuarios con sesiones separadas sobre el mismo transporte local. */
   const actor = () => {
     const client = createClient(fixtureOrigin, fixtureKey, {
       global: { fetch: fixture.fetch },
@@ -23,6 +30,7 @@ function setup() {
   };
   const ana = actor();
   const beto = actor();
+  /** Inicia las sesiones sintéticas del escenario sin enviar credenciales a servicios externos. */
   const login = async () => {
     await ana.client.auth.signInWithPassword({
       email: "ana@example.test",

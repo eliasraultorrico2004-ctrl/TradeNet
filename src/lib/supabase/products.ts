@@ -1,3 +1,8 @@
+/**
+ * src/lib/supabase/products.ts
+ * Servicio de publicaciones. Aplica filtros en PostgREST, valida borradores, procesa fotos y guarda cambios con una RPC atómica y control de versión.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "./database.types";
 import { uploadProcessedImage, ImageUploadError } from "./image-upload.ts";
@@ -16,6 +21,7 @@ export type Listing = ProductRow & {
     avatar_path: string | null;
   } | null;
 };
+/** Devuelve una copia de las fotos ordenadas por posición sin mutar los datos recibidos. */
 export const sortedImages = (product: Listing) =>
   [...product.product_images].sort((a, b) => a.position - b.position);
 export type ListingDraft = {
@@ -46,8 +52,10 @@ export const statusLabels: Record<string, string> = {
   pausada: "Pausada",
   vendida: "Vendida",
 };
+/** Valida la estructura del identificador antes de enviarlo a filtros o consultas. */
 export const isUuid = (id: string) =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+/** Normaliza palabras para buscar sobre la columna preparada del catálogo. */
 export const normalizeSearch = (value: string) =>
   value
     .toLowerCase()
@@ -62,10 +70,12 @@ const extensions: Record<string, string> = {
 };
 
 export class ListingError extends Error {}
+/** Traduce conflictos de versión, permisos y formato a errores recuperables de publicación. */
 export function listingError(error: unknown) {
   const limited = rateLimitMessage(error);
   if (limited) return limited;
-  if (error instanceof ListingError || error instanceof ImageUploadError) return error.message;
+  if (error instanceof ListingError || error instanceof ImageUploadError)
+    return error.message;
   const code =
     error && typeof error === "object" && "code" in error
       ? String(error.code)
@@ -78,6 +88,7 @@ export function listingError(error: unknown) {
     return "Revisa los datos y las fotos. Una publicación activa o vendida debe conservar al menos una imagen.";
   return "No pudimos conectar con el catálogo. Revisa tu conexión y vuelve a intentar.";
 }
+/** Valida título, descripción, categoría, ciudad, condición y precio BOB y produce los campos admitidos para guardar. */
 export function validateListing(draft: ListingDraft) {
   const title = draft.title.trim();
   const description = draft.description.trim();
@@ -115,13 +126,16 @@ export function validateListing(draft: ListingDraft) {
     condition: draft.condition,
   };
 }
+/** Rechaza archivos vacíos, demasiado grandes o de tipos no admitidos antes del procesamiento definitivo en el servidor. */
 export function validatePhoto(file: File) {
   if (!extensions[file.type] || file.size === 0 || file.size > 5242880)
     throw new ListingError(
       "Usa fotos JPEG, PNG o WebP de hasta 5 MB cada una.",
     );
 }
+/** Interpreta los parámetros de la URL, normaliza palabras y valida precios, orden y número de página. */
 export function catalogFilters(params: URLSearchParams) {
+  /** Convierte un límite de precio y rechaza valores no numéricos o fuera de rango. */
   const numeric = (key: string) => {
     const raw = params.get(key);
     if (!raw) return undefined;
@@ -154,7 +168,9 @@ export function catalogFilters(params: URLSearchParams) {
   };
 }
 
+/** Agrupa consultas y cambios del catálogo, con cliente inyectable y autorización efectiva en Supabase. */
 export function createProductService(client: SupabaseClient<Database>) {
+  /** Consulta el usuario actual al servidor y exige una cuenta confirmada antes de una operación de escritura. */
   async function identity() {
     const result = await client.auth.getUser();
     if (result.error || !result.data.user?.email_confirmed_at)
@@ -164,6 +180,7 @@ export function createProductService(client: SupabaseClient<Database>) {
     return result.data.user;
   }
   return {
+    /** Carga por separado categorías y ciudades de referencia y rechaza resultados incompletos por error de API. */
     async references() {
       const [categories, cities] = await Promise.all([
         client
@@ -176,6 +193,7 @@ export function createProductService(client: SupabaseClient<Database>) {
       if (cities.error) throw cities.error;
       return { categories: categories.data, cities: cities.data };
     },
+    /** Construye filtros y orden en PostgREST y solicita una página de 20 productos activos, visibles y no eliminados. */
     async catalog(params: URLSearchParams, sellerId?: string) {
       const filters = catalogFilters(params);
       let query = client
@@ -211,6 +229,7 @@ export function createProductService(client: SupabaseClient<Database>) {
         page: filters.page,
       };
     },
+    /** Obtiene una página de las publicaciones propias y permite filtrar por estado sin exponer borrados lógicos. */
     async own(userId: string, status: string, page: number) {
       let query = client
         .from("products")
@@ -230,6 +249,7 @@ export function createProductService(client: SupabaseClient<Database>) {
         page,
       };
     },
+    /** Valida el ID y obtiene un detalle disponible bajo RLS; devuelve null cuando el recurso no es visible. */
     async get(id: string) {
       if (!isUuid(id)) return null;
       const result = await client
@@ -241,6 +261,7 @@ export function createProductService(client: SupabaseClient<Database>) {
       if (result.error) throw result.error;
       return result.data as Listing | null;
     },
+    /** Crea un borrador validado. El servidor asigna propietario y exige fotos antes de permitir su publicación. */
     async createDraft(draft: ListingDraft) {
       await identity();
       const result = await client
@@ -251,6 +272,7 @@ export function createProductService(client: SupabaseClient<Database>) {
       if (result.error) throw result.error;
       return result.data;
     },
+    /** Sube fotos nuevas, llama al guardado atómico con updated_at y limpia archivos reemplazados o cargas fallidas sin borrar imágenes vinculadas. */
     async save(
       product: ProductRow,
       draft: ListingDraft,
@@ -282,7 +304,12 @@ export function createProductService(client: SupabaseClient<Database>) {
       try {
         for (const photo of photos) {
           if (photo.file) {
-            const path = await uploadProcessedImage(client,"product-images",photo.file,product.id);
+            const path = await uploadProcessedImage(
+              client,
+              "product-images",
+              photo.file,
+              product.id,
+            );
             uploaded.push(path);
             paths.push(path);
           } else if (photo.storagePath) paths.push(photo.storagePath);
@@ -328,6 +355,7 @@ export function createProductService(client: SupabaseClient<Database>) {
       }
       return { id: product.id, cleanupPending };
     },
+    /** Cambia el estado de una publicación de la versión esperada y deja a PostgreSQL validar propiedad y transiciones. */
     async changeStatus(product: ProductRow, target: ListingStatus | "deleted") {
       const user = await identity();
       const result = await client
@@ -346,6 +374,7 @@ export function createProductService(client: SupabaseClient<Database>) {
       if (result.error) throw result.error;
       return result.data;
     },
+    /** Firma por lote las rutas de imágenes para lectura temporal; un fallo no concede acceso permanente al bucket. */
     async imageUrls(paths: string[]) {
       const unique = [...new Set(paths)];
       if (!unique.length) return {} as Record<string, string>;

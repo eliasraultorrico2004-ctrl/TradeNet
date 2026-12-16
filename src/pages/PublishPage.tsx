@@ -1,3 +1,8 @@
+/**
+ * src/pages/PublishPage.tsx
+ * Editor de publicación con previsualización. Gestiona borrador, datos, orden de hasta cinco fotos, guardado atómico y limpieza de recursos locales.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import { sortedImages } from "../lib/supabase/products";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
@@ -25,6 +30,7 @@ import { Icon } from "../components/Icon";
 import { EmptyState, Notice, PageHeading } from "../components/Ui";
 import { ListingImage, ResourceState } from "../components/Listing";
 
+/** Comprueba acceso al borrador o publicación propia antes de montar el editor. */
 export function PublishPage() {
   const { id } = useParams();
   const { session } = useAuth();
@@ -55,6 +61,7 @@ export function PublishPage() {
   return <ListingEditor key={id ?? "new"} existing={resource.data} />;
 }
 
+/** Gestiona el borrador de datos y fotos, su previsualización y el guardado transaccional con la versión leída. */
 function ListingEditor({ existing }: { existing: Listing | null }) {
   const navigate = useNavigate();
   const refs = useProductResource("references", () =>
@@ -92,14 +99,17 @@ function ListingEditor({ existing }: { existing: Listing | null }) {
   const [reading, setReading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [progress, setProgress] = useState("");
+  /** Prefiere la previsualización local de una foto nueva y usa la URL firmada para una imagen ya guardada. */
   const photoUrl = (photo: PhotoDraft | undefined) =>
     photo?.preview ||
     (photo?.storagePath ? urls[photo.storagePath] : undefined);
   const canPublish =
     (!existing || existing.status === "borrador") && !existing?.hidden_at;
+  /** Actualiza únicamente el campo indicado del borrador local; todavía no escribe en Supabase. */
   const change = (key: keyof ListingDraft, value: string) =>
     setDraft((previous) => ({ ...previous, [key]: value }));
 
+  /** Valida el borrador, crea el registro si hace falta y guarda datos y fotos. Mantiene referencias y errores para reintentar sin repetir cargas válidas. */
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving || reading || !refs.data) return;

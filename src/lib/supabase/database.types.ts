@@ -1,3 +1,8 @@
+/**
+ * src/lib/supabase/database.types.ts
+ * Tipos generados del esquema desplegado. Describen tablas, relaciones y RPC; no sustituyen RLS ni los permisos por columna. Regenerarlos al cambiar el esquema.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 // Generated from the project's deployed schema. Do not add credentials here.
 export type Json =
   | string
@@ -16,13 +21,28 @@ export type Database = {
   public: {
     Tables: {
       user_blocks: {
-        Row:{blocker_id:string;blocked_id:string;created_at:string};
-        Insert:{blocked_id:string};
-        Update:{blocked_id?:string}; Relationships:[];
+        Row: { blocker_id: string; blocked_id: string; created_at: string };
+        Insert: { blocked_id: string };
+        Update: { blocked_id?: string };
+        Relationships: [];
       };
       safety_reports: {
-        Row:{id:string;reporter_id:string;target_type:string;target_id:string;subject_id:string;reason:string;detail:string;evidence:Json;status:string;created_at:string;reviewed_at:string|null};
-        Insert:never; Update:never; Relationships:[];
+        Row: {
+          id: string;
+          reporter_id: string;
+          target_type: string;
+          target_id: string;
+          subject_id: string;
+          reason: string;
+          detail: string;
+          evidence: Json;
+          status: string;
+          created_at: string;
+          reviewed_at: string | null;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
       };
       categories: {
         Row: {
@@ -375,14 +395,28 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      consume_image_rate_limit:{Args:{p_user:string};Returns:number};
-      account_safety_status:{Args:Record<string,never>;Returns:Json};
-      safety_admin_overview:{Args:Record<string,never>;Returns:Json};
-      image_usage:{Args:Record<string,never>;Returns:Json};
-      contact_status:{Args:{p_other:string};Returns:boolean};
-      submit_safety_report:{Args:{p_type:string;p_target:string;p_reason:string;p_detail:string};Returns:string};
-      restrict_account:{Args:{p_user:string;p_suspend:boolean;p_reason:string};Returns:undefined};
-      resolve_safety_report:{Args:{p_report:string;p_action:string;p_reason:string};Returns:undefined};
+      consume_image_rate_limit: { Args: { p_user: string }; Returns: number };
+      account_safety_status: { Args: Record<string, never>; Returns: Json };
+      safety_admin_overview: { Args: Record<string, never>; Returns: Json };
+      image_usage: { Args: Record<string, never>; Returns: Json };
+      contact_status: { Args: { p_other: string }; Returns: boolean };
+      submit_safety_report: {
+        Args: {
+          p_type: string;
+          p_target: string;
+          p_reason: string;
+          p_detail: string;
+        };
+        Returns: string;
+      };
+      restrict_account: {
+        Args: { p_user: string; p_suspend: boolean; p_reason: string };
+        Returns: undefined;
+      };
+      resolve_safety_report: {
+        Args: { p_report: string; p_action: string; p_reason: string };
+        Returns: undefined;
+      };
       list_conversation_messages: {
         Args: {
           p_conversation_id: string;

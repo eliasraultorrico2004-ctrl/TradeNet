@@ -1,6 +1,12 @@
+/**
+ * scripts/helpers/social-fixture.mjs
+ * Contrato HTTP de favoritos y chat con mapas en memoria. Permite simular carreras, errores y respuestas perdidas sin enviar mensajes reales.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 // In-memory HTTP contract only; actual PostgreSQL policies run in test-database.mjs.
 import { createProductFixture } from "./product-fixture.mjs";
 
+/** Extiende el catálogo con favoritos, hilos y mensajes locales y banderas para simular fallos. */
 export function createSocialFixture() {
   const base = createProductFixture();
   const favorites = new Map();
@@ -15,7 +21,9 @@ export function createSocialFixture() {
     conversationRace: false,
   });
   let clock = Date.now();
+  /** Avanza el reloj local del fixture para ordenar los eventos de cada escenario. */
   const now = () => new Date(++clock).toISOString();
+  /** Serializa una respuesta HTTP del fixture con estado y cabeceras que espera el SDK real. */
   const reply = (data, status = 200, count) =>
     new Response(data === undefined ? null : JSON.stringify(data), {
       status,
@@ -27,15 +35,20 @@ export function createSocialFixture() {
           : { "content-range": `0-${Math.max(0, count - 1)}/${count}` }),
       },
     });
+  /** Simula un rechazo de la API con código PostgreSQL/PostgREST para probar el manejo de errores. */
   const error = (code = "42501", status = 403) =>
     reply({ code, message: "isolated social fixture rejection" }, status);
+  /** Comprueba el indicador de correo confirmado del usuario sintético. */
   const confirmed = (id) => !!base.users.get(id)?.email_confirmed_at;
+  /** Comprueba que la identidad sintética sea comprador o vendedor del hilo. */
   const participant = (conversation, id) =>
     conversation &&
     confirmed(id) &&
     [conversation.buyer_id, conversation.seller_id].includes(id);
+  /** Comprueba que el producto sintético permanezca activo y visible. */
   const available = (p) =>
     p && p.status === "activa" && !p.hidden_at && !p.deleted_at;
+  /** Completa o anula la relación al producto según su disponibilidad para la cuenta del fixture. */
   const joinProduct = (p, id) =>
     !p || (!available(p) && p.status !== "vendida" && p.seller_id !== id)
       ? null
@@ -48,14 +61,17 @@ export function createSocialFixture() {
           categories: base.categories.find((c) => c.id === p.category_id),
           profiles: base.profiles.get(p.seller_id),
         };
+  /** Completa el hilo local con perfiles y referencia al producto para imitar la respuesta de PostgREST. */
   const joinConversation = (c, id) => ({
     ...c,
     buyer: base.profiles.get(c.buyer_id),
     seller: base.profiles.get(c.seller_id),
     products: joinProduct(base.products.get(c.product_id), id),
   });
+  /** Ordena mensajes sintéticos por fecha e ID para reproducir los cursores del servicio real. */
   const compare = (a, b) =>
     a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id);
+  /** Crea un hilo sintético y conserva la referencia al título del producto. */
   const addConversation = (product, buyerId = base.firstUserId) => {
     const c = {
       id: crypto.randomUUID(),
@@ -69,6 +85,7 @@ export function createSocialFixture() {
     conversations.set(c.id, c);
     return c;
   };
+  /** Añade un mensaje de prueba y actualiza la actividad del hilo en memoria. */
   const addMessage = (c, fields = {}) => {
     const m = {
       id: crypto.randomUUID(),
@@ -83,6 +100,7 @@ export function createSocialFixture() {
     c.updated_at = m.created_at;
     return m;
   };
+  /** Interpreta los filtros PostgREST usados por las pruebas sobre una colección en memoria. */
   function filter(rows, params) {
     return rows.filter((row) =>
       [...params].every(([key, value]) => {
@@ -93,6 +111,7 @@ export function createSocialFixture() {
       }),
     );
   }
+  /** Ordena, pagina y serializa una colección del fixture con el conteo y formato esperados por el SDK. */
   function collection(rows, url, headers) {
     const params = url.searchParams;
     const orders = (params.get("order") ?? "").split(",").filter(Boolean);
@@ -111,6 +130,7 @@ export function createSocialFixture() {
       return rows.length === 1 ? reply(rows[0]) : error("PGRST116", 406);
     return reply(rows, 200, count);
   }
+  /** Responde al contrato HTTP del SDK con mapas y permisos simulados; la seguridad efectiva se verifica además en SQL. */
   async function fetchFixture(input, options = {}) {
     const url = new URL(
       typeof input === "string" || input instanceof URL ? input : input.url,

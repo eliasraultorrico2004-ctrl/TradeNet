@@ -1,5 +1,9 @@
+/* src/styles/global.css: estilos base de la aplicación.
+   main.tsx los carga antes de experience.css, que unifica la experiencia actual.
+   Guía: docs/guia-codigo/README.md. */
 @import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;650;700;750;800&display=swap");
 
+/* Variables del sistema visual: colores, tipografía y superficies reutilizadas por los componentes. */
 :root {
   font-family: "DM Sans", sans-serif;
   color: #203b33;
@@ -12,6 +16,7 @@
   --line: #e0e5dc;
   --lime: #e1edaa;
 }
+/* Normalización del modelo de caja para calcular ancho y padding de forma consistente. */
 * {
   box-sizing: border-box;
 }
@@ -51,6 +56,7 @@ p {
 }
 h1,
 h2,
+/* Marca textual e isotipo propio de TradeNet. */
 .brand {
   font-family: "Manrope", sans-serif;
 }
@@ -68,6 +74,7 @@ main {
 main:focus {
   outline: none;
 }
+/* Contenedor centrado: limita la anchura en escritorio y deja márgenes seguros en celular. */
 .container {
   width: min(1200px, calc(100% - 96px));
   margin-inline: auto;
@@ -95,6 +102,7 @@ main:focus {
 .skip-link:focus {
   top: 12px;
 }
+/* Franja de contexto del mercado y moneda; no representa estadísticas ni actividad de usuarios. */
 .market-strip {
   background: var(--green);
   color: #eff4e7;
@@ -114,6 +122,7 @@ main:focus {
   opacity: 0.4;
   margin-inline: 6px;
 }
+/* Navegación compartida. experience.css añade búsqueda global y reorganiza sus controles. */
 .header {
   background: #fafbf8;
   border-bottom: 1px solid var(--line);
@@ -216,6 +225,7 @@ main:focus {
 .text-link:hover {
   text-decoration: underline;
 }
+/* Estructura inicial de la portada; la composición editorial vigente se ajusta en experience.css. */
 .hero {
   display: grid;
   grid-template-columns: 1.3fr 1fr;
@@ -259,6 +269,7 @@ h1 {
   line-height: 1.8;
   color: var(--muted);
 }
+/* Formulario de búsqueda con icono, campo y acción; sus valores se transforman en parámetros de URL. */
 .search-form {
   margin-top: 32px;
   display: flex;
@@ -380,6 +391,7 @@ h1 {
   line-height: 1.5;
   font-weight: 600;
 }
+/* Sección de acceso al catálogo por categorías; cada tarjeta enlaza al ID de referencia. */
 .categories-section {
   padding-block: 24px 52px;
 }
@@ -408,6 +420,7 @@ h2 {
   font-size: 12px;
   font-weight: 600;
 }
+/* Distribución adaptable de categorías para mantener etiquetas y objetivos táctiles legibles. */
 .category-grid {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
@@ -448,6 +461,7 @@ h2 {
   color: #9aa58f;
   width: 13px;
 }
+/* Llamada a publicar que conduce al editor protegido por sesión. */
 .start-banner {
   margin-bottom: 62px;
   border-top: 1px solid var(--line);
@@ -471,6 +485,7 @@ h2 {
   color: var(--muted);
   margin-top: 9px;
 }
+/* Pie informativo compartido y enlaces de recuperación de navegación. */
 .footer {
   border-top: 1px solid var(--line);
   padding-block: 26px;
@@ -522,6 +537,7 @@ h2 {
   border-radius: 12px;
   padding: 22px;
 }
+/* Contrato de campos de formulario: etiqueta, control y ayuda sin depender del orden visual. */
 .field {
   display: flex;
   flex-direction: column;
@@ -555,6 +571,7 @@ h2 {
   margin-top: 24px;
   overflow-wrap: anywhere;
 }
+/* Estado vacío con explicación y acción de recuperación; no oculta errores de conexión. */
 .empty-state {
   margin-top: 32px;
   border: 1px dashed #d2dccc;

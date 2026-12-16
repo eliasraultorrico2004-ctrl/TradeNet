@@ -1,3 +1,8 @@
+/**
+ * src/components/Social.tsx
+ * Acciones de favoritos y contacto. Bloquea clics concurrentes, recupera errores y deriva la identidad y participantes del servidor.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useAuth } from "../app/useAuth";
@@ -13,6 +18,7 @@ import { Notice } from "./Ui";
 import { BlockControl } from "./Safety";
 import { safetyService } from "../app/useSafety";
 
+/** Guarda o elimina el favorito de forma explícita, serializa clics y comunica invalidación a otras vistas. */
 export function FavoriteControl({
   id,
   saved,
@@ -30,6 +36,7 @@ export function FavoriteControl({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const lock = useRef(false);
+  // El ref bloquea un segundo clic incluso antes de que React pinte disabled={busy}.
   const label = saved ? "Quitar de favoritos" : "Guardar en favoritos";
   const className = compact
     ? `favorite-button ${saved ? "is-saved" : ""}`
@@ -84,6 +91,7 @@ export function FavoriteControl({
   );
 }
 
+/** Comprueba contacto y muestra favoritos o conversación según disponibilidad y relación con el vendedor. */
 export function ProductSocial({
   id,
   own,
@@ -97,22 +105,35 @@ export function ProductSocial({
 }) {
   const { session } = useAuth();
   const favorites = useFavoriteSet([id]);
-  const contact=useSocialQuery(`contact:${sellerId}`,()=>safetyService().contact(sellerId),5000);
+  const contact = useSocialQuery(
+    `contact:${sellerId}`,
+    () => safetyService().contact(sellerId),
+    5000,
+  );
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const lock = useRef(false);
   return (
     <div className="product-social">
-      {session && !own && <BlockControl id={sellerId} onChange={contact.reload}/>}
-      {session && !own && contact.data===false && <Notice>El contacto con esta cuenta no está disponible.</Notice>}
+      {session && !own && contact.data === false && (
+        <Notice>El contacto con esta cuenta no está disponible.</Notice>
+      )}
+      {session && !own && contact.error && (
+        <Notice error>
+          No pudimos comprobar si puedes contactar a esta cuenta.{" "}
+          <button className="subtle-button" onClick={contact.reload}>
+            Reintentar
+          </button>
+        </Notice>
+      )}
       {available && (
         <>
           {!own &&
             (session ? (
               <button
                 type="button"
-                disabled={busy || contact.data!==true}
+                disabled={busy || contact.data !== true}
                 className="button button-dark full-width"
                 onClick={async () => {
                   if (lock.current) return;
@@ -132,14 +153,13 @@ export function ProductSocial({
                 }}
               >
                 {busy ? "Abriendo conversación…" : "Contactar al vendedor"}
-                <Icon name="arrow" size={18} />
               </button>
             ) : (
               <Link
                 className="button button-dark full-width"
                 to={`/ingresar?continuar=${encodeURIComponent(`/productos/${id}`)}`}
               >
-                Contactar al vendedor <Icon name="arrow" size={18} />
+                Contactar al vendedor
               </Link>
             ))}
           <FavoriteControl
@@ -159,6 +179,10 @@ export function ProductSocial({
         </>
       )}
       {error && <Notice error>{error}</Notice>}
+      {/* El bloqueo sigue accesible, después de contactar o guardar el producto. */}
+      {session && !own && (
+        <BlockControl id={sellerId} onChange={contact.reload} />
+      )}
       {!available && (
         <p className="contact-note">
           Esta publicación no admite nuevas conversaciones. Puedes continuar las

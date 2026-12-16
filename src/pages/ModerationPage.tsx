@@ -1,3 +1,8 @@
+/**
+ * src/pages/ModerationPage.tsx
+ * Pantalla histórica de moderación con datos Preview. La ruta administrativa real está implementada en SafetyPages.tsx y protegida por funciones SQL.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import { useState } from "react";
 import { Link } from "react-router";
 import { usePreview } from "../app/usePreview";
@@ -10,6 +15,7 @@ import {
   PageHeading,
 } from "../components/Ui";
 
+/** Presenta únicamente el recorrido de moderación de la demostración histórica. */
 export function ModerationPage() {
   const { reports, products, resolveReport, restoreProduct } = usePreview();
   const [filter, setFilter] = useState("pendiente");

@@ -1,3 +1,8 @@
+/**
+ * scripts/check-supabase.mjs
+ * Comprobación de conexión, catálogo y permisos anónimos del proyecto real. Los intentos de operaciones privadas deben rechazarse antes de escribir.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import { createClient } from "@supabase/supabase-js";
 import { readFile, writeFile } from "node:fs/promises";
 import { parseEnv } from "node:util";

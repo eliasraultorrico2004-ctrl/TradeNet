@@ -1,3 +1,8 @@
+/**
+ * scripts/test-products.mjs
+ * Pruebas del servicio de publicaciones con el SDK real. Comprueba filtros, publicación atómica, fotos y recuperación frente a errores.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createClient } from "@supabase/supabase-js";
@@ -19,11 +24,13 @@ const draft = {
   price: "450.50",
   condition: "Usado",
 };
+/** Construye un File sintético para probar el contrato de subida sin fotografías personales. */
 const photo = () => ({
   key: crypto.randomUUID(),
   preview: "local",
   file: new File(["test image content"], "foto.png", { type: "image/png" }),
 });
+/** Prepara dependencias y datos de prueba aislados; no utiliza cuentas ni tablas del proyecto remoto. */
 function setup() {
   const fixture = createProductFixture();
   const client = createClient(fixtureOrigin, fixtureKey, {
@@ -170,13 +177,11 @@ test("portada, reemplazo completo, borradores y control de versión usan la oper
   await service.save(product, draft, Array.from({ length: 5 }, photo), true);
   product = await service.get(created.id);
   const paths = product.product_images.map((image) => image.storage_path);
-  const ordered = [...product.product_images]
-    .reverse()
-    .map((image) => ({
-      key: image.id,
-      preview: "",
-      storagePath: image.storage_path,
-    }));
+  const ordered = [...product.product_images].reverse().map((image) => ({
+    key: image.id,
+    preview: "",
+    storagePath: image.storage_path,
+  }));
   await service.save(product, draft, ordered, false);
   assert.deepEqual(
     [...fixture.images.values()].map((image) => image.storage_path),

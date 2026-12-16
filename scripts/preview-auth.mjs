@@ -1,3 +1,8 @@
+/**
+ * scripts/preview-auth.mjs
+ * Servidor exclusivo de QA local con API simulada y Vite. Dos puertos separan las sesiones de cuentas sintéticas; no conecta con el Supabase remoto.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 // A separate localhost preview for UI QA. All accounts and emails are synthetic.
 // The normal dev/build commands never load this fixture or override .env.local.
 import { createServer as createHttpServer } from "node:http";
@@ -16,18 +21,22 @@ const rateMode = process.argv.includes("--rate-limits");
 const securityMode = rateMode || process.argv.includes("--security");
 const socialMode = securityMode || process.argv.includes("--social");
 const productMode = socialMode || process.argv.includes("--products");
-const fixture = securityMode ? createSafetyFixture() : socialMode
-  ? createSocialFixture()
-  : productMode
-    ? createProductFixture()
-    : createAuthFixture();
+const fixture = securityMode
+  ? createSafetyFixture()
+  : socialMode
+    ? createSocialFixture()
+    : productMode
+      ? createProductFixture()
+      : createAuthFixture();
 if (productMode) {
   fixture.addImage(
     fixture.addProduct({
       title: "Bicicleta urbana de prueba",
       description:
         "Bicicleta urbana cuidada, frenos revisados y asiento regulable." +
-        (securityMode ? " Consulta el enlace de prueba https://example.org/detalles. No envíes contraseñas ni códigos." : ""),
+        (securityMode
+          ? " Consulta el enlace de prueba https://example.org/detalles. No envíes contraseñas ni códigos."
+          : ""),
       category_id: "deportes",
       city_id: "cochabamba",
       seller_id: fixture.secondUserId,
@@ -48,10 +57,11 @@ if (socialMode) {
       body: `Mensaje del historial ${i + 1}`,
       sender_id: i % 2 ? fixture.firstUserId : fixture.secondUserId,
     });
-  if (securityMode) fixture.addMessage(history, {
-    sender_id: fixture.secondUserId,
-    body: "Enlace externo de prueba: https://example.org/consulta. Texto que debe permanecer inerte: <img src=x onerror=alert(1)> javascript:alert(1)",
-  });
+  if (securityMode)
+    fixture.addMessage(history, {
+      sender_id: fixture.secondUserId,
+      body: "Enlace externo de prueba: https://example.org/consulta. Texto que debe permanecer inerte: <img src=x onerror=alert(1)> javascript:alert(1)",
+    });
   const retired = fixture.addProduct({
     title: "Artículo retirado de prueba",
     seller_id: fixture.secondUserId,
@@ -81,10 +91,27 @@ const api = createHttpServer(async (request, response) => {
     return;
   }
   // Explicit QA mode: show server 429 states without touching real accounts.
-  if (rateMode && request.method === "POST" && ["/rest/v1/messages", "/rest/v1/products",
-    "/rest/v1/rpc/submit_safety_report", "/functions/v1/process-image"].includes(request.url.split("?")[0])) {
-    response.writeHead(429,{"Content-Type":"application/json","Retry-After":"60"});
-    response.end(JSON.stringify({code:"PT429",message:"rate_limited",details:JSON.stringify({retryAfter:60})}));
+  if (
+    rateMode &&
+    request.method === "POST" &&
+    [
+      "/rest/v1/messages",
+      "/rest/v1/products",
+      "/rest/v1/rpc/submit_safety_report",
+      "/functions/v1/process-image",
+    ].includes(request.url.split("?")[0])
+  ) {
+    response.writeHead(429, {
+      "Content-Type": "application/json",
+      "Retry-After": "60",
+    });
+    response.end(
+      JSON.stringify({
+        code: "PT429",
+        message: "rate_limited",
+        details: JSON.stringify({ retryAfter: 60 }),
+      }),
+    );
     return;
   }
   const chunks = [];
@@ -100,9 +127,15 @@ const api = createHttpServer(async (request, response) => {
       response.end(testImage);
       return;
     }
-    const body = request.headers["content-type"]?.startsWith("multipart/form-data")
-      ? await new Response(raw,{headers:{"content-type":request.headers["content-type"]}}).formData()
-      : raw.length ? raw.toString() : undefined;
+    const body = request.headers["content-type"]?.startsWith(
+      "multipart/form-data",
+    )
+      ? await new Response(raw, {
+          headers: { "content-type": request.headers["content-type"] },
+        }).formData()
+      : raw.length
+        ? raw.toString()
+        : undefined;
     const result = await fixture.fetch(`${fixtureOrigin}${request.url}`, {
       method: request.method,
       headers: request.headers,
@@ -141,6 +174,7 @@ if (peer)
   console.log(
     "Segunda cuenta aislada: http://127.0.0.1:5175 — beto@example.test / Prueba-12345. Ambas ventanas comparten solo los datos sintéticos de este proceso.",
   );
+/** Cierra los servidores Vite y la API sintética que abrió este proceso de pruebas. */
 async function stop() {
   if (peer) await peer.close();
   await vite.close();

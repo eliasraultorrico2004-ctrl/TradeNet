@@ -1,9 +1,15 @@
+/**
+ * src/lib/supabase/profiles.ts
+ * Lectura y edición del perfil público. Valida identidad confirmada, carga avatares procesados y elimina archivos anteriores después de vincular el nuevo.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "./database.types";
 import { validateName } from "./auth-helpers.ts";
 import { uploadProcessedImage } from "./image-upload.ts";
 
 export type RemoteProfile = Database["public"]["Tables"]["profiles"]["Row"];
+/** Valida un UUID de perfil antes de consultar la API. */
 export const isProfileId = (id: string) =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 const imageExtensions: Record<string, string> = {
@@ -12,8 +18,10 @@ const imageExtensions: Record<string, string> = {
   "image/webp": "webp",
 };
 
+/** Agrupa lectura, firma del avatar y edición del perfil con una identidad confirmada. */
 export function createProfileService(client: SupabaseClient<Database>) {
   return {
+    /** Valida el UUID y carga exclusivamente columnas públicas del perfil; no solicita el correo de Auth. */
     async load(id: string): Promise<RemoteProfile | null> {
       if (!isProfileId(id)) return null;
       const result = await client
@@ -24,6 +32,7 @@ export function createProfileService(client: SupabaseClient<Database>) {
       if (result.error) throw result.error;
       return result.data;
     },
+    /** Genera un enlace de lectura de 60 segundos para el avatar privado. */
     async avatarUrl(path: string) {
       const result = await client.storage
         .from("avatars")
@@ -31,6 +40,7 @@ export function createProfileService(client: SupabaseClient<Database>) {
       if (result.error) throw result.error;
       return result.data.signedUrl;
     },
+    /** Guarda nombre y avatar de la identidad confirmada. Un avatar undefined se conserva, null se quita y un File se reprocesa antes de vincularlo. */
     async save(displayName: string, avatar: File | null | undefined) {
       const name = validateName(displayName);
       if (
@@ -48,9 +58,10 @@ export function createProfileService(client: SupabaseClient<Database>) {
       const previous = await this.load(user.id);
       if (!previous) throw new Error("No se encontró el perfil de tu cuenta.");
       let path = previous.avatar_path;
+      // undefined conserva, null elimina y File sustituye. No confundir ausencia de cambio con borrado.
       let uploaded: string | null = null;
       if (avatar) {
-        path = await uploadProcessedImage(client,"avatars",avatar);
+        path = await uploadProcessedImage(client, "avatars", avatar);
         uploaded = path;
       } else if (avatar === null) path = null;
       const result = await client

@@ -1,3 +1,8 @@
+/**
+ * src/lib/supabase/social.ts
+ * Persistencia de favoritos, conversaciones y mensajes. Usa RLS, paginación por cursor y client_nonce para reconciliar un envío cuya respuesta se perdió.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "./database.types";
 import { isUuid, selectListing } from "./products.ts";
@@ -24,6 +29,7 @@ export type Favorite = {
   products: Listing | null;
 };
 export class SocialError extends Error {}
+/** Traduce restricciones, bloqueos y fallos del chat o favoritos a mensajes que permiten recuperar la operación. */
 export function socialError(error: unknown) {
   const limited = rateLimitMessage(error);
   if (limited) return limited;
@@ -38,6 +44,7 @@ export function socialError(error: unknown) {
     return "Revisa los datos. Los mensajes deben tener entre 1 y 2.000 caracteres.";
   return "No pudimos conectar. Revisa tu conexión y vuelve a intentar; tu texto se conserva.";
 }
+/** Comprueba estado activo y ausencia de ocultamiento o eliminación para decidir qué información presentar. */
 export const availableProduct = (
   p: {
     status: string;
@@ -47,11 +54,15 @@ export const availableProduct = (
 ) => !!p && p.status === "activa" && !p.hidden_at && !p.deleted_at;
 const conversationSelect =
   "*,buyer:profiles!conversations_buyer_id_fkey(id,display_name,avatar_path),seller:profiles!conversations_seller_id_fkey(id,display_name,avatar_path),products(id,title,status,hidden_at,deleted_at)";
+/** Normaliza el número de página para no enviar offsets negativos o valores no enteros. */
 const pageNumber = (page: number) =>
   Number.isSafeInteger(page) && page > 0 ? page : 1;
+/** Ordena mensajes por fecha y desempata por UUID, igual que el cursor del historial. */
 export const compareMessages = (a: Message, b: Message) =>
   a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id);
+/** Encapsula favoritos y mensajería con el cliente inyectado; las identidades y permisos proceden del servidor. */
 export function createSocialService(client: SupabaseClient<Database>) {
+  /** Consulta el usuario actual al servidor y exige una cuenta confirmada antes de una operación de escritura. */
   async function identity() {
     const { data, error } = await client.auth.getUser();
     if (error) throw error;
@@ -62,6 +73,7 @@ export function createSocialService(client: SupabaseClient<Database>) {
     return data.user.id;
   }
   return {
+    /** Consulta por lote los IDs guardados del conjunto visible; no carga todos los favoritos de la cuenta. */
     async favoriteIds(userId: string, ids: string[]) {
       if (!ids.length) return [];
       const { data, error } = await client
@@ -72,6 +84,7 @@ export function createSocialService(client: SupabaseClient<Database>) {
       if (error) throw error;
       return data.map((row) => row.product_id);
     },
+    /** Aplica el estado deseado de guardado; tolera inserciones duplicadas y limita la eliminación a la identidad actual. */
     async favorite(productId: string, saved: boolean) {
       const uid = await identity();
       const result = saved
@@ -84,6 +97,7 @@ export function createSocialService(client: SupabaseClient<Database>) {
       if (result.error && !(saved && result.error.code === "23505"))
         throw result.error;
     },
+    /** Carga una página de favoritos con relación opcional al producto y sustituye el contenido no disponible por null. */
     async favorites(userId: string, page: number) {
       const start = (pageNumber(page) - 1) * 20;
       const { data, error, count } = await client
@@ -105,8 +119,10 @@ export function createSocialService(client: SupabaseClient<Database>) {
         count: count ?? 0,
       };
     },
+    /** Recupera el hilo existente o lo crea enviando solo el producto. Si otra ventana se adelanta, recupera el mismo hilo. */
     async startConversation(productId: string) {
       const uid = await identity();
+      /** Busca la conversación del comprador actual para ese producto antes o después de una inserción concurrente. */
       const existing = () =>
         client
           .from("conversations")
@@ -135,6 +151,7 @@ export function createSocialService(client: SupabaseClient<Database>) {
       }
       throw result.error;
     },
+    /** Carga 20 conversaciones ordenadas por actividad; RLS filtra las filas por participación. */
     async inbox(page: number) {
       const start = (pageNumber(page) - 1) * 20;
       const { data, error, count } = await client
@@ -146,6 +163,7 @@ export function createSocialService(client: SupabaseClient<Database>) {
       if (error) throw error;
       return { items: data as unknown as Conversation[], count: count ?? 0 };
     },
+    /** Valida el UUID y consulta el hilo bajo RLS; un ID ajeno devuelve el mismo estado de no disponible. */
     async conversation(id: string) {
       if (!isUuid(id)) return null;
       const { data, error } = await client
@@ -156,6 +174,7 @@ export function createSocialService(client: SupabaseClient<Database>) {
       if (error) throw error;
       return data as unknown as Conversation | null;
     },
+    /** Carga hasta 51 filas por cursor para presentar 50 mensajes y saber si existe una página siguiente. */
     async messages(
       id: string,
       cursor?: Pick<Message, "id" | "created_at">,
@@ -174,6 +193,7 @@ export function createSocialService(client: SupabaseClient<Database>) {
         more: data.length > 50,
       };
     },
+    /** Envía texto con el nonce del intento. Si la respuesta falla, busca el mismo envío y comprueba hilo, autor y contenido. */
     async send(id: string, text: string, nonce: string) {
       const uid = await identity();
       const body = text.trim();

@@ -1,3 +1,8 @@
+/**
+ * supabase/functions/process-image/processor.ts
+ * Reprocesamiento de imágenes con ImageMagick WASM. Verifica firma y dimensiones, limita recursos, orienta, redimensiona y elimina metadatos antes de WebP.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import {
   ImageMagick,
   MagickFormat,
@@ -6,10 +11,12 @@ import {
   ResourceLimits,
 } from "@imagemagick/magick-wasm";
 
+/** Verifica firma, tamaño y dimensiones, limita memoria/tiempo y devuelve WebP orientado y sin metadatos. */
 export function processImage(input: Uint8Array, avatar: boolean): Uint8Array {
   if (!input.length || input.length > 5242880) {
     throw new Error("Usa imágenes de hasta 5 MB.");
   }
+  /** Lee la parte necesaria de la firma binaria para distinguir PNG y WebP sin confiar en la extensión. */
   const ascii = (a: number, b: number) =>
     new TextDecoder().decode(input.slice(a, b));
   const format = input[0] === 255 && input[1] === 216 && input[2] === 255

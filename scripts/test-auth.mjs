@@ -1,3 +1,8 @@
+/**
+ * scripts/test-auth.mjs
+ * Pruebas de Auth y perfiles con el SDK real y transporte HTTP simulado. Incluye carreras de sesión, recuperación y limpieza de avatares.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createClient } from "@supabase/supabase-js";
@@ -18,6 +23,7 @@ import {
   secondUserId,
 } from "./helpers/auth-fixture.mjs";
 
+/** Prepara dependencias y datos de prueba aislados; no utiliza cuentas ni tablas del proyecto remoto. */
 function setup(storage) {
   const fixture = createAuthFixture();
   const client = createClient(fixtureOrigin, fixtureKey, {
@@ -130,8 +136,11 @@ test("registro y correos usan el SDK real, metadatos públicos mínimos y URLs d
 test("credenciales, restauración, renovación, actualización de contraseña y cierre de sesión", async () => {
   const saved = new Map();
   const storage = {
+    /** Lee el almacenamiento simulado del SDK para comprobar restauración de sesiones sin localStorage real. */
     getItem: (key) => saved.get(key) ?? null,
+    /** Guarda un valor de sesión exclusivamente en el almacenamiento en memoria de la prueba. */
     setItem: (key, value) => saved.set(key, value),
+    /** Retira una clave del almacenamiento simulado al probar la salida de la cuenta. */
     removeItem: (key) => saved.delete(key),
   };
   const { fixture, client, accounts } = setup(storage);
@@ -186,11 +195,13 @@ test("las sesiones tardías no sobrescriben un cierre; recuperación y desmontaj
   let unsubscribed = false;
   const fakeClient = {
     auth: {
+      /** Registra un observador de eventos de sesión en el doble de prueba del SDK. */
       onAuthStateChange(callback) {
         listener = callback;
         return {
           data: {
             subscription: {
+              /** Retira el observador simulado para verificar que el desmontaje no conserva suscripciones. */
               unsubscribe() {
                 unsubscribed = true;
               },
@@ -198,6 +209,7 @@ test("las sesiones tardías no sobrescriben un cierre; recuperación y desmontaj
           },
         };
       },
+      /** Resuelve la sesión inicial simulada y permite comprobar respuestas tardías frente a eventos de Auth. */
       getSession() {
         return new Promise((resolve) => {
           finish = resolve;
@@ -227,9 +239,16 @@ test("fallo inicial de conexión deja un estado recuperable sin inventar una ses
   const stop = observeSession(
     {
       auth: {
+        /** Registra un observador de eventos de sesión en el doble de prueba del SDK. */
         onAuthStateChange: () => ({
-          data: { subscription: { unsubscribe() {} } },
+          data: {
+            subscription: {
+              /** Retira el observador simulado para verificar que el desmontaje no conserva suscripciones. */
+              unsubscribe() {},
+            },
+          },
         }),
+        /** Resuelve la sesión inicial simulada y permite comprobar respuestas tardías frente a eventos de Auth. */
         getSession: async () => {
           throw new TypeError("offline");
         },

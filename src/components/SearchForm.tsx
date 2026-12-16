@@ -1,15 +1,24 @@
+/**
+ * src/components/SearchForm.tsx
+ * Formulario de búsqueda compartido. Valida el rango de precios, conserva solo parámetros admitidos y navega a una URL de catálogo compartible.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import type { FormEvent, ReactNode } from "react";
 import { useNavigate } from "react-router";
 
+/** Envuelve campos de búsqueda con validación de precios y navegación interna compartible. */
 export function SearchForm({
   children,
   className,
+  onSearch,
 }: {
   children: ReactNode;
   className: string;
+  onSearch?: () => void;
 }) {
   const navigate = useNavigate();
 
+  /** Lee FormData, valida mínimo/máximo y construye únicamente los parámetros de catálogo admitidos. */
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
@@ -38,6 +47,7 @@ export function SearchForm({
       const value = fields.get(key)?.toString().trim();
       if (value) params.set(key, value);
     }
+    onSearch?.();
     navigate({ pathname: "/explorar", search: params.toString() });
   }
 

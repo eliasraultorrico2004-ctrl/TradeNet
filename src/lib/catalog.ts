@@ -1,12 +1,21 @@
+/**
+ * src/lib/catalog.ts
+ * Utilidades puras de formato y filtrado de la demostración. money también formatea los precios BOB de las pantallas reales.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import type { Product } from "../data/demo";
 import { market } from "../config/market";
 
+/** Comprueba la visibilidad del producto en el modelo local de la demostración. */
 export const isVisible = (product: Product) =>
   !product.hidden && !product.deleted;
+/** Restringe el modelo local a artículos visibles y activos. */
 export const isAvailable = (product: Product) =>
   isVisible(product) && product.status === "activa";
+/** Formatea un número con el formato regional y el símbolo monetario de Bolivia. */
 export const money = (price: number) =>
   `${market.currencySymbol} ${new Intl.NumberFormat(market.locale, { minimumFractionDigits: Number.isInteger(price) ? 0 : 2, maximumFractionDigits: 2 }).format(price)}`;
+/** Normaliza texto para comparar búsquedas de la demostración sin diferencias de mayúsculas o acentos. */
 export const normalize = (value: string) =>
   value
     .normalize("NFD")
@@ -14,6 +23,7 @@ export const normalize = (value: string) =>
     .toLowerCase()
     .trim();
 export { safeDestination } from "./supabase/auth-helpers";
+/** Aplica los filtros del catálogo sobre la colección de demostración en memoria. */
 export function filterProducts(products: Product[], params: URLSearchParams) {
   const words = normalize(params.get("q") ?? "")
     .split(/\s+/)

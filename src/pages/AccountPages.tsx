@@ -1,3 +1,8 @@
+/**
+ * src/pages/AccountPages.tsx
+ * Administración de publicaciones propias. Filtra por estado, confirma venta/retiro y usa updated_at para rechazar modificaciones de una versión antigua.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import { sortedImages } from "../lib/supabase/products";
 import { useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
@@ -19,6 +24,7 @@ import { ListingImage, Pagination, ResourceState } from "../components/Listing";
 import { Dialog, EmptyState, Notice, PageHeading } from "../components/Ui";
 import { Icon } from "../components/Icon";
 
+/** Presenta publicaciones propias, filtros de estado, acciones y confirmaciones de venta o eliminación lógica. */
 export function ListingsPage() {
   const { session } = useAuth();
   const [params, setParams] = useSearchParams();
@@ -51,12 +57,14 @@ export function ListingsPage() {
     next.set("pagina", String(pageCount));
     return <Navigate replace to={`/mis-publicaciones?${next}`} />;
   }
+  /** Actualiza los filtros de publicaciones en la URL y reinicia la paginación cuando corresponde. */
   function updateParams(state: string, pageNumber = 1) {
     const next = new URLSearchParams();
     if (state !== "todas") next.set("estado", state);
     if (pageNumber > 1) next.set("pagina", String(pageNumber));
     setParams(next);
   }
+  /** Ejecuta la transición confirmada con la versión actual y vuelve a cargar la lista; no elimina físicamente el historial. */
   async function change(product: Listing, target: ListingStatus | "deleted") {
     if (busy) return;
     setBusy(true);

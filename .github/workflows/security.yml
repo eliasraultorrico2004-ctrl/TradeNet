@@ -1,10 +1,11 @@
+# Comprobaciones de seguridad en CI: dependencias, permisos, límites y secretos. Los runners usan permisos mínimos y acciones fijadas por SHA.
 name: Security checks
 
 on:
   push:
   pull_request:
   schedule:
-    - cron: '23 12 * * 1'
+    - cron: "23 12 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -21,7 +22,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
-          node-version: '24'
+          node-version: "24"
       - name: Scan current files (including uncommitted changes locally)
         run: node scripts/check-secrets.mjs
       - name: Scan complete Git history
@@ -37,7 +38,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
-          node-version: '24'
+          node-version: "24"
       - run: npm ci --ignore-scripts
       - run: npm run security:dependencies
       - run: npm run test:browser-security

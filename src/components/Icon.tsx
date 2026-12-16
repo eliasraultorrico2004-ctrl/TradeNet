@@ -1,3 +1,8 @@
+/**
+ * src/components/Icon.tsx
+ * Sistema de iconos SVG propios. Los trazos se seleccionan por nombre; aria-hidden delega el nombre accesible al control que contiene el icono.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import type { CSSProperties } from "react";
 
 const paths = {
@@ -22,10 +27,13 @@ const paths = {
   book: "M12 5C8 2 4 3 2 4v15c4-2 7-1 10 1 3-2 6-3 10-1V4c-2-1-6-2-10 1Zm0 0v15",
   grid: "M3 3h7v7H3Zm11 0h7v7h-7ZM3 14h7v7H3Zm11 0h7v7h-7Z",
   box: "m3 7 9-5 9 5v10l-9 5-9-5Zm0 0 9 5 9-5m-9 5v10M7 5l10 5",
+  filter: "M4 6h16M7 12h10M10 18h4M8 3v6m8 0v6m-4 0v6",
+  shield: "M12 2 3 6v6c0 5 9 10 9 10s9-5 9-10V6ZM8 12l3 3 5-6",
 } as const;
 
 export type IconName = keyof typeof paths;
 
+/** Dibuja el trazo SVG solicitado con color heredado; el control padre proporciona la etiqueta accesible. */
 export function Icon({
   name,
   size = 22,

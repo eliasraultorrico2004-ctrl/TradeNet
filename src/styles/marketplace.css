@@ -1,3 +1,6 @@
+/* src/styles/marketplace.css: estilos base de la aplicación.
+   main.tsx los carga antes de experience.css, que unifica la experiencia actual.
+   Guía: docs/guia-codigo/README.md. */
 textarea {
   font: inherit;
   color: inherit;
@@ -65,6 +68,7 @@ summary:focus-visible,
   font-size: 12px;
   line-height: 1.7;
 }
+/* Jerarquía de títulos y descripciones de las pantallas. */
 .page-heading {
   display: flex;
   justify-content: space-between;
@@ -167,6 +171,7 @@ summary:focus-visible,
 .header-actions {
   gap: 22px;
 }
+/* Sección de publicaciones reales consultadas al catálogo, con estados de carga y vacío. */
 .recent-section {
   padding-block: 10px 48px;
 }
@@ -175,6 +180,7 @@ summary:focus-visible,
   font-size: 10px;
   color: var(--muted);
 }
+/* Distribución de tarjetas de catálogo; los tamaños finales por contexto están en experience.css. */
 .product-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -183,6 +189,7 @@ summary:focus-visible,
 .product-card {
   min-width: 0;
 }
+/* Marco de foto y posicionamiento de condición/favorito, sin anidar acciones dentro del enlace. */
 .product-media {
   position: relative;
   border-radius: 12px;
@@ -230,6 +237,7 @@ summary:focus-visible,
   font-size: 10px;
   pointer-events: none;
 }
+/* Control de guardado con estado pulsado; la autorización pertenece a RLS, no al estilo. */
 .favorite-button {
   position: absolute;
   top: 10px;
@@ -335,6 +343,7 @@ summary:focus-visible,
 .breadcrumbs a:hover {
   text-decoration: underline;
 }
+/* Organiza galería y datos de producto; se apila en pantallas estrechas. */
 .product-detail-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
@@ -484,6 +493,7 @@ hr {
   height: 100%;
   object-fit: cover;
 }
+/* Distribución de formularios de cuenta y contenido de apoyo. */
 .auth-layout {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -606,6 +616,7 @@ hr {
   font-size: 11px;
   color: var(--muted);
 }
+/* Avisos y errores con contraste; sus roles accesibles se definen en Ui.tsx. */
 .notice {
   padding: 14px 17px;
   border: 1px solid #d4dfc7;
@@ -625,6 +636,7 @@ hr {
   background: #fbefea;
   border-color: #e9c9bf;
 }
+/* Contenedor de navegación privada y contenido de la cuenta. */
 .account-layout {
   display: grid;
   grid-template-columns: 210px minmax(0, 1fr);
@@ -753,6 +765,7 @@ hr {
 .public-profile-heading > .pill {
   margin-left: auto;
 }
+/* Distribución del editor y su previsualización, sin separar el guardado transaccional. */
 .publish-layout {
   display: grid;
   grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
@@ -982,6 +995,7 @@ hr {
   margin-top: 7px;
   line-height: 1.6;
 }
+/* Bandeja y panel de conversación; en celular solo se muestra la vista seleccionada. */
 .inbox {
   display: grid;
   grid-template-columns: 240px minmax(0, 1fr);
@@ -1164,6 +1178,7 @@ hr {
   gap: 7px;
   white-space: nowrap;
 }
+/* Historial desplazable; el hook conserva la lectura al añadir páginas anteriores. */
 .message-history {
   min-height: 280px;
   max-height: 370px;
@@ -1214,6 +1229,7 @@ hr {
   font-size: 12px;
   line-height: 1.8;
 }
+/* Entrada de mensajes con contador, estado de envío y acción accesible. */
 .message-composer {
   border-top: 1px solid var(--line);
   padding: 16px;
@@ -1284,6 +1300,7 @@ hr {
 .report-card > .button {
   margin-top: 20px;
 }
+/* Diálogo nativo: el navegador mantiene el foco modal y la capa de fondo. */
 .modal {
   width: min(520px, calc(100% - 32px));
   border: 1px solid var(--line);
@@ -1907,23 +1924,94 @@ button:disabled {
     font-size: 30px;
   }
 }
-.captcha-widget { width:100%; max-width:100%; min-height:65px; }
-.safety-control { margin-block:12px; }
-.safety-report { margin-block:20px; }
-.safety-actions { display:flex; gap:12px; flex-wrap:wrap; margin-block:12px; }
-.report-evidence { white-space:pre-wrap; overflow-wrap:anywhere; max-width:100%; font:inherit; margin-block:16px; }
-.modal textarea,.modal select { width:100%; margin-top:8px; }
-.message-bubble .subtle-button { font-size:12px; opacity:.85; }
-.safety-admin > h2 { margin:28px 0 12px; }
-.safety-admin > .panel { margin-block:16px; }
-.safety-admin .moderation-filter { max-width:320px; margin-block:20px; }
-.safety-report h2 { margin-bottom:12px; }
-.safety-report h3 { margin-top:18px; }
-.safety-report > p { margin-block:10px; }
-.external-link { text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
-.external-link-host { font-size: .8em; font-weight: 600; }
-.external-destination, .external-destination-url { overflow-wrap: anywhere; direction: ltr; unicode-bidi: isolate; }
-.external-destination { padding: 14px; background: #eef2e6; border-radius: 10px; margin-block: 16px; }
-.external-destination-url { font-size: 13px; color: var(--muted); margin-bottom: 16px; }
-.chat-security-tip { margin: 0; padding: 12px 20px; font-size: 13px; line-height: 1.5; color: #4c5c46; background: #f0f3e8; }
-.description-section > p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.captcha-widget {
+  width: 100%;
+  max-width: 100%;
+  min-height: 65px;
+}
+.safety-control {
+  margin-block: 12px;
+}
+.safety-report {
+  margin-block: 20px;
+}
+/* Acciones de seguridad y moderación, con espacio para confirmaciones y errores. */
+.safety-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-block: 12px;
+}
+.report-evidence {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  font: inherit;
+  margin-block: 16px;
+}
+.modal textarea,
+.modal select {
+  width: 100%;
+  margin-top: 8px;
+}
+.message-bubble .subtle-button {
+  font-size: 12px;
+  opacity: 0.85;
+}
+.safety-admin > h2 {
+  margin: 28px 0 12px;
+}
+.safety-admin > .panel {
+  margin-block: 16px;
+}
+.safety-admin .moderation-filter {
+  max-width: 320px;
+  margin-block: 20px;
+}
+.safety-report h2 {
+  margin-bottom: 12px;
+}
+.safety-report h3 {
+  margin-top: 18px;
+}
+.safety-report > p {
+  margin-block: 10px;
+}
+.external-link {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+.external-link-host {
+  font-size: 0.8em;
+  font-weight: 600;
+}
+.external-destination,
+.external-destination-url {
+  overflow-wrap: anywhere;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+.external-destination {
+  padding: 14px;
+  background: #eef2e6;
+  border-radius: 10px;
+  margin-block: 16px;
+}
+.external-destination-url {
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 16px;
+}
+.chat-security-tip {
+  margin: 0;
+  padding: 12px 20px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #4c5c46;
+  background: #f0f3e8;
+}
+.description-section > p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

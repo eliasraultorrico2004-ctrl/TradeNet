@@ -1,3 +1,8 @@
+/**
+ * scripts/test-security.mjs
+ * Pruebas del contrato de bloqueos, reportes y moderación con transporte local. Complementa las comprobaciones de permisos SQL.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createClient } from "@supabase/supabase-js";
@@ -9,6 +14,7 @@ import {
   fixtureKey,
   fixtureOrigin,
 } from "./helpers/auth-fixture.mjs";
+/** Prepara dependencias y datos de prueba aislados; no utiliza cuentas ni tablas del proyecto remoto. */
 function setup() {
   const fixture = createSafetyFixture();
   const client = createClient(fixtureOrigin, fixtureKey, {
@@ -57,16 +63,14 @@ test("tokens CAPTCHA llegan al proveedor en registro, ingreso, recuperación y r
     "/mi-perfil",
     "reenviar-token",
   );
-  for (
-    const [endpoint, token] of [
-      ["signup", "registro-token"],
-      ["token", "ingreso-token"],
-      ["recover", "recuperar-token"],
-      ["resend", "reenviar-token"],
-    ]
-  ) {
-    const request = fixture.requests.find((r) =>
-      r.url.pathname === `/auth/v1/${endpoint}`
+  for (const [endpoint, token] of [
+    ["signup", "registro-token"],
+    ["token", "ingreso-token"],
+    ["recover", "recuperar-token"],
+    ["resend", "reenviar-token"],
+  ]) {
+    const request = fixture.requests.find(
+      (r) => r.url.pathname === `/auth/v1/${endpoint}`,
     );
     assert.equal(request.body.gotrue_meta_security.captcha_token, token);
   }

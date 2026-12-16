@@ -1,3 +1,8 @@
+/**
+ * src/lib/supabase/session.ts
+ * Observador de eventos de Auth con protección contra carreras. Una restauración tardía no debe sobrescribir un cierre o cambio de sesión posterior.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { authErrorMessage } from "./auth-helpers.ts";
 
@@ -8,6 +13,7 @@ export type SessionState = {
   recovery: boolean;
 };
 
+/** Combina restauración inicial y eventos de Auth; invalida resoluciones antiguas al llegar un evento posterior o desmontarse. */
 export function observeSession(
   client: SupabaseClient,
   publish: (state: SessionState) => void,

@@ -1,7 +1,13 @@
+/**
+ * src/lib/supabase/configuration.ts
+ * Validación pura de variables públicas. Rechaza URLs con credenciales y claves privadas antes de crear el cliente o incluir valores en el frontend.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 export type SupabaseConfiguration =
   | { status: "ready"; url: string; publishableKey: string }
   | { status: "missing" | "invalid"; message: string };
 
+/** Valida la URL y la clave publicable y devuelve un estado listo o un error explícito. */
 export function readSupabaseConfiguration(input: {
   VITE_SUPABASE_URL?: string;
   VITE_SUPABASE_PUBLISHABLE_KEY?: string;

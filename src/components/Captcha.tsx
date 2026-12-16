@@ -1,3 +1,8 @@
+/**
+ * src/components/Captcha.tsx
+ * Integración del widget Turnstile. Carga su script una sola vez y entrega o invalida el token que Auth comprueba en el servidor.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import { useEffect, useRef, useState } from "react";
 import { Notice } from "./Ui";
 
@@ -10,9 +15,10 @@ declare global {
     turnstile?: Turnstile;
   }
 }
-export const captchaSiteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim() ??
-  "";
+export const captchaSiteKey =
+  import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim() ?? "";
 let script: Promise<void> | undefined;
+/** Comparte la promesa de carga del script para evitar inyectarlo varias veces en la misma página. */
 function loadTurnstile() {
   script ??= new Promise<void>((resolve, reject) => {
     if (window.turnstile) return resolve();
@@ -30,9 +36,14 @@ function loadTurnstile() {
   });
   return script;
 }
-export function Captcha(
-  { onToken, revision }: { onToken: (token: string) => void; revision: number },
-) {
+/** Monta el widget, comunica su token y lo invalida al expirar o desmontarse. */
+export function Captcha({
+  onToken,
+  revision,
+}: {
+  onToken: (token: string) => void;
+  revision: number;
+}) {
   const container = useRef<HTMLDivElement>(null);
   const callback = useRef(onToken);
   callback.current = onToken;
@@ -43,28 +54,31 @@ export function Captcha(
     let widget: string | undefined;
     setError(false);
     callback.current("");
-    void loadTurnstile().then(() => {
-      if (!active || !container.current || !window.turnstile) return;
-      widget = window.turnstile.render(container.current, {
-        sitekey: captchaSiteKey,
-        language: "es",
-        size: "flexible",
-        callback: (token: string) => {
-          if (active) callback.current(token);
-        },
-        "expired-callback": () => {
-          if (active) callback.current("");
-        },
-        "error-callback": () => {
-          if (active) {
-            callback.current("");
-            setError(true);
-          }
-        },
+    void loadTurnstile()
+      .then(() => {
+        if (!active || !container.current || !window.turnstile) return;
+        widget = window.turnstile.render(container.current, {
+          sitekey: captchaSiteKey,
+          language: "es",
+          size: "flexible",
+          /** Entrega el token emitido por Turnstile al formulario propietario del widget. */
+          callback: (token: string) => {
+            if (active) callback.current(token);
+          },
+          "expired-callback": () => {
+            if (active) callback.current("");
+          },
+          "error-callback": () => {
+            if (active) {
+              callback.current("");
+              setError(true);
+            }
+          },
+        });
+      })
+      .catch(() => {
+        if (active) setError(true);
       });
-    }).catch(() => {
-      if (active) setError(true);
-    });
     return () => {
       active = false;
       if (widget) window.turnstile?.remove(widget);

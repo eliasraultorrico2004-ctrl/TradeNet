@@ -1,3 +1,8 @@
+/**
+ * src/pages/ProfilePage.tsx
+ * Perfil público del vendedor y editor de la cuenta actual. El correo solo aparece en la sección privada; las fotos usan URLs temporales.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router";
@@ -19,6 +24,7 @@ import {
   ResourceState,
 } from "../components/Listing";
 
+/** Valida el perfil solicitado y organiza su carga pública. */
 export function PublicProfilePage() {
   const { id = "" } = useParams();
   if (!isProfileId(id))
@@ -34,6 +40,7 @@ export function PublicProfilePage() {
   return <RealPublicProfile id={id} key={id} />;
 }
 
+/** Solicita las publicaciones activas del vendedor con paginación real. */
 function SellerCatalog({ id }: { id: string }) {
   const [params, setParams] = useSearchParams();
   const listings = useProductResource(`seller:${id}:${params}`, () =>
@@ -73,6 +80,7 @@ function SellerCatalog({ id }: { id: string }) {
   );
 }
 
+/** Presenta los datos públicos y los controles de contacto o bloqueo autorizados. */
 function RealPublicProfile({ id }: { id: string }) {
   const { profile, loading, error, reload } = useRemoteProfile(id);
   const avatar = useAvatarUrl(profile?.avatar_path);
@@ -104,7 +112,7 @@ function RealPublicProfile({ id }: { id: string }) {
             </div>
           </div>
           <SellerCatalog id={id} />
-          <BlockControl id={id}/>
+          <BlockControl id={id} />
         </>
       ) : (
         <EmptyState
@@ -117,6 +125,7 @@ function RealPublicProfile({ id }: { id: string }) {
   );
 }
 
+/** Carga el perfil de la cuenta actual y monta su formulario de edición. */
 export function MyProfilePage() {
   const { session } = useAuth();
   const { profile, loading, error, reload } = useRemoteProfile(
@@ -147,6 +156,7 @@ export function MyProfilePage() {
   );
 }
 
+/** Mantiene el borrador de nombre/avatar, previsualiza cambios y actualiza la revisión compartida tras guardarlos. */
 function ProfileEditor({ profile }: { profile: RemoteProfile }) {
   const auth = useAuth();
   const [avatar, setAvatar] = useState<File | null | undefined>(undefined);
@@ -168,6 +178,7 @@ function ProfileEditor({ profile }: { profile: RemoteProfile }) {
         ? preview
         : (savedAvatarOverride ?? savedAvatar);
 
+  /** Guarda la edición del perfil, informa si queda limpieza de archivos pendiente y actualiza la identidad visible. */
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving || reading) return;
@@ -199,8 +210,9 @@ function ProfileEditor({ profile }: { profile: RemoteProfile }) {
     } catch (cause) {
       setError(true);
       setFeedback(
-        cause instanceof ImageUploadError ? cause.message :
-          "No pudimos guardar tu perfil. Revisa tu conexión y que tu correo esté confirmado. Conservamos tus cambios para que vuelvas a intentar.",
+        cause instanceof ImageUploadError
+          ? cause.message
+          : "No pudimos guardar tu perfil. Revisa tu conexión y que tu correo esté confirmado. Conservamos tus cambios para que vuelvas a intentar.",
       );
     } finally {
       setSaving(false);

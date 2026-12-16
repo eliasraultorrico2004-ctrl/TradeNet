@@ -1,3 +1,5 @@
+-- Contratos mínimos de Auth/Storage y roles de PostgreSQL para PGlite.
+-- Solo pruebas locales: nunca aplicar este archivo al proyecto remoto.
 -- Minimal service contracts for isolated PostgreSQL tests, never a remote migration.
 create role anon nologin;
 create role authenticated nologin;

@@ -1,3 +1,9 @@
+/**
+ * src/lib/supabase/auth-helpers.ts
+ * Validación de nombres y destinos internos, construcción de retornos de correo y traducción de errores de Auth sin exponer tokens o detalles sensibles.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
+/** Admite solo rutas internas conocidas y descarta protocolos, dominios y parámetros que permitirían redirecciones inseguras. */
 export function safeDestination(value: string | null) {
   return value &&
     /^\/(?:publicar|mi-perfil|mis-publicaciones|favoritos|seguridad|mensajes(?:\/[a-zA-Z0-9-]+)?|productos\/[a-zA-Z0-9-]+(?:\/editar)?)$/.test(
@@ -7,6 +13,7 @@ export function safeDestination(value: string | null) {
     : "/mi-perfil";
 }
 
+/** Construye el enlace de retorno de Auth a partir del origen del sitio y un destino interno permitido. */
 export function authRedirect(
   origin: string,
   recovery = false,
@@ -20,6 +27,7 @@ export function authRedirect(
   return url.href;
 }
 
+/** Lee errores de enlaces de Auth sin conservar o mostrar tokens recibidos en la URL. */
 export function callbackErrorFromUrl(url: string): string | null {
   const parsed = new URL(url);
   const hash = new URLSearchParams(parsed.hash.slice(1));
@@ -34,6 +42,7 @@ export function callbackErrorFromUrl(url: string): string | null {
     : null;
 }
 
+/** Traduce fallos de Auth a mensajes útiles sin exponer credenciales ni detalles internos. */
 export function authErrorMessage(error: unknown): string {
   const code =
     typeof error === "object" && error !== null && "code" in error
@@ -79,6 +88,7 @@ export function authErrorMessage(error: unknown): string {
   return "No pudimos completar la operación. Inténtalo de nuevo en unos momentos.";
 }
 
+/** Recorta y valida el nombre público antes de enviarlo a Auth o al perfil. */
 export function validateName(value: string) {
   const name = value.trim();
   if ([...name].length < 2 || [...name].length > 60)

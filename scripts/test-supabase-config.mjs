@@ -1,3 +1,8 @@
+/**
+ * scripts/test-supabase-config.mjs
+ * Pruebas de validación de URL y clave publicable. Rechaza configuraciones incompletas o que expondrían credenciales privadas.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readSupabaseConfiguration } from "../src/lib/supabase/configuration.ts";

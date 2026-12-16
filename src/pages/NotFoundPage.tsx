@@ -1,6 +1,12 @@
+/**
+ * src/pages/NotFoundPage.tsx
+ * Ruta de recuperación para direcciones desconocidas. Permite volver al inicio o al catálogo sin dejar al usuario en una pantalla vacía.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import { Link } from "react-router";
 import { Icon } from "../components/Icon";
 
+/** Ofrece una salida a inicio o catálogo desde una ruta inexistente. */
 export function NotFoundPage() {
   return (
     <div className="container inner-page">

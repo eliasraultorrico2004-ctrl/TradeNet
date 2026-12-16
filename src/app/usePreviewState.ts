@@ -1,3 +1,8 @@
+/**
+ * src/app/usePreviewState.ts
+ * Modelo histórico de demostración con productos y mensajes locales. Sus operaciones simulan los recorridos, no aplican seguridad ni escriben en Supabase.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import { useState } from "react";
 
 import {
@@ -11,6 +16,7 @@ import type { Product, ProductStatus, Profile, Report } from "../data/demo";
 import { isAvailable, isVisible } from "../lib/catalog";
 
 // Only fictional, in-memory data: replace this layer with Supabase in later phases.
+/** Implementa acciones de la demostración sobre estado React; los cambios se pierden al reiniciar. */
 export function usePreviewState() {
   const [products, setProducts] = useState(initialProducts);
   const [profile, setProfile] = useState<Profile>(profiles[0]);
@@ -18,6 +24,7 @@ export function usePreviewState() {
   const [conversations, setConversations] = useState(initialConversations);
   const [reports, setReports] = useState(initialReports);
   const [accountOpen, setAccountOpen] = useState(false);
+  /** Alterna un favorito exclusivamente en el estado de la demostración histórica. */
   function toggleFavorite(id: string) {
     setFavorites((previous) =>
       previous.includes(id)
@@ -25,6 +32,7 @@ export function usePreviewState() {
         : [...previous, id],
     );
   }
+  /** Crea o reemplaza el producto de demostración en memoria, sin escribir en una base de datos. */
   function saveProduct(
     draft: Omit<Product, "id" | "sellerId" | "createdAt">,
     id?: string,
@@ -47,6 +55,7 @@ export function usePreviewState() {
     );
     return product.id;
   }
+  /** Actualiza el estado de una publicación en la demostración histórica; no tiene efecto en Supabase. */
   function changeStatus(id: string, status: ProductStatus) {
     setProducts((previous) =>
       previous.map((item) =>
@@ -59,6 +68,7 @@ export function usePreviewState() {
       ),
     );
   }
+  /** Marca el producto de demostración como retirado del catálogo local. */
   function deleteProduct(id: string) {
     setProducts((previous) =>
       previous.map((item) =>
@@ -68,6 +78,7 @@ export function usePreviewState() {
       ),
     );
   }
+  /** Crea o reutiliza un hilo únicamente dentro del modelo temporal de demostración. */
   function startConversation(productId: string) {
     const product = products.find((item) => item.id === productId);
     if (!product || !isAvailable(product) || product.sellerId === myId)
@@ -89,6 +100,7 @@ export function usePreviewState() {
     ]);
     return id;
   }
+  /** Añade un mensaje al hilo simulado de la demostración. */
   function sendMessage(id: string, text: string) {
     if (!text.trim() || text.trim().length > 2000) return;
     setConversations((previous) =>
@@ -113,6 +125,7 @@ export function usePreviewState() {
       ),
     );
   }
+  /** Registra un reporte en memoria para ilustrar el recorrido de la demostración. */
   function reportProduct(productId: string, reason: string, detail: string) {
     const product = products.find((item) => item.id === productId);
     if (!product || product.sellerId === myId || !isAvailable(product))
@@ -139,6 +152,7 @@ export function usePreviewState() {
     ]);
     return true;
   }
+  /** Cambia el estado del reporte de demostración y aplica el efecto local correspondiente. */
   function resolveReport(id: string, status: Report["status"]) {
     const report = reports.find((item) => item.id === id);
     if (!report || status === "pendiente") return;
@@ -158,6 +172,7 @@ export function usePreviewState() {
         ),
       );
   }
+  /** Restaura la visibilidad del producto solo dentro de la demostración local. */
   function restoreProduct(id: string) {
     setProducts((previous) =>
       previous.map((item) =>
@@ -167,6 +182,7 @@ export function usePreviewState() {
       ),
     );
   }
+  /** Busca un perfil dentro de la colección sintética de la demostración. */
   function getProfile(id: string) {
     return id === myId ? profile : profiles.find((item) => item.id === id);
   }

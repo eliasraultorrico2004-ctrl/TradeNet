@@ -1,8 +1,14 @@
+-- supabase/migrations/20261031021038_marketplace.sql
+-- Modelo inicial del marketplace: perfiles, referencias, publicaciones, fotos, favoritos, conversaciones, reportes y autorización por filas.
+-- Historial aplicado: los comentarios son explicativos; los cambios de comportamiento requieren otra migración.
+-- Guía completa: docs/guia-codigo/README.md.
+
 -- TradeNet: schema, invariants and least-privilege access. No demo accounts or listings.
 create schema tradenet_private;
 revoke all on schema tradenet_private from public, anon, authenticated;
 grant usage on schema tradenet_private to anon, authenticated;
 
+-- Asignaciones administrativas fuera del perfil editable y del esquema expuesto.
 create table tradenet_private.admins (
   user_id uuid primary key references auth.users(id) on delete cascade,
   created_at timestamptz not null default now()
@@ -10,6 +16,7 @@ create table tradenet_private.admins (
 alter table tradenet_private.admins enable row level security;
 revoke all on tradenet_private.admins from public, anon, authenticated;
 
+-- Perfil público sin correo ni privilegios; la identidad procede de Auth.
 create table public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   display_name text not null check (char_length(btrim(display_name)) between 2 and 60),
@@ -18,16 +25,19 @@ create table public.profiles (
   updated_at timestamptz not null default now(),
   constraint profile_avatar_owner check (avatar_path is null or split_part(avatar_path, '/', 1) = id::text)
 );
+-- IDs y nombres de las categorías del catálogo.
 create table public.categories (
   id text primary key,
   name text not null unique,
   sort_order smallint not null unique
 );
+-- Ciudades bolivianas seleccionables; los IDs se conservan en las URLs.
 create table public.cities (
   id text primary key,
   name text not null unique,
   country_code text not null default 'BO' check (country_code = 'BO')
 );
+-- Publicación y estados de visibilidad. deleted_at retira sin borrar el historial.
 create table public.products (
   id uuid primary key default gen_random_uuid(),
   seller_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
@@ -45,6 +55,7 @@ create table public.products (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+-- Referencias y orden de fotos por producto; no guarda los bytes de la imagen.
 create table public.product_images (
   id uuid primary key default gen_random_uuid(),
   product_id uuid not null references public.products(id) on delete cascade,
@@ -54,12 +65,14 @@ create table public.product_images (
   constraint product_images_position_key unique (product_id, position) deferrable initially deferred,
   constraint product_image_path check (storage_path ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f-]{36}\.(jpg|jpeg|png|webp)$')
 );
+-- Relación privada usuario/producto con unicidad para impedir guardados duplicados.
 create table public.favorites (
   user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
   product_id uuid not null references public.products(id) on delete cascade,
   created_at timestamptz not null default now(),
   primary key (user_id, product_id)
 );
+-- Hilo único por comprador y producto con referencia mínima del título.
 create table public.conversations (
   id uuid primary key default gen_random_uuid(),
   product_id uuid references public.products(id) on delete set null,
@@ -71,6 +84,7 @@ create table public.conversations (
   unique (product_id, buyer_id),
   check (buyer_id <> seller_id)
 );
+-- Texto privado, remitente y fecha asignados por el servidor; el nonce posterior hace idempotentes los reintentos.
 create table public.messages (
   id uuid primary key default gen_random_uuid(),
   conversation_id uuid not null references public.conversations(id) on delete cascade,
@@ -78,6 +92,7 @@ create table public.messages (
   body text not null check (char_length(btrim(body)) between 1 and 2000),
   created_at timestamptz not null default now()
 );
+-- Modelo inicial de reportes; safety_reports es el flujo comunitario posterior.
 create table public.reports (
   id uuid primary key default gen_random_uuid(),
   product_id uuid not null references public.products(id) on delete cascade,
@@ -88,7 +103,9 @@ create table public.reports (
   reviewed_at timestamptz,
   created_at timestamptz not null default now()
 );
+-- Índice reports_one_pending: apoya las consultas o unicidad declaradas en sus columnas y condición.
 create unique index reports_one_pending on public.reports(product_id, reporter_id) where status = 'pendiente';
+-- Auditoría privada de las decisiones iniciales de moderación.
 create table tradenet_private.moderation_events (
   id uuid primary key default gen_random_uuid(),
   product_id uuid references public.products(id) on delete set null,
@@ -100,52 +117,76 @@ create table tradenet_private.moderation_events (
 alter table tradenet_private.moderation_events enable row level security;
 revoke all on tradenet_private.moderation_events from public, anon, authenticated;
 
+-- Índice products_seller: apoya las consultas o unicidad declaradas en sus columnas y condición.
 create index products_seller on public.products(seller_id);
+-- Índice products_category: apoya las consultas o unicidad declaradas en sus columnas y condición.
 create index products_category on public.products(category_id);
+-- Índice products_city: apoya las consultas o unicidad declaradas en sus columnas y condición.
 create index products_city on public.products(city_id);
+-- Índice products_catalog: apoya las consultas o unicidad declaradas en sus columnas y condición.
 create index products_catalog on public.products(created_at desc, id) where status = 'activa' and hidden_at is null and deleted_at is null;
+-- Índice products_price: apoya las consultas o unicidad declaradas en sus columnas y condición.
 create index products_price on public.products(price, id) where status = 'activa' and hidden_at is null and deleted_at is null;
+-- Índice product_images_product: apoya las consultas o unicidad declaradas en sus columnas y condición.
 create index product_images_product on public.product_images(product_id);
+-- Índice favorites_product: apoya las consultas o unicidad declaradas en sus columnas y condición.
 create index favorites_product on public.favorites(product_id);
+-- Índice conversations_buyer: apoya las consultas o unicidad declaradas en sus columnas y condición.
 create index conversations_buyer on public.conversations(buyer_id, updated_at desc);
+-- Índice conversations_seller: apoya las consultas o unicidad declaradas en sus columnas y condición.
 create index conversations_seller on public.conversations(seller_id, updated_at desc);
+-- Índice messages_thread: apoya las consultas o unicidad declaradas en sus columnas y condición.
 create index messages_thread on public.messages(conversation_id, created_at, id);
+-- Índice messages_sender: apoya las consultas o unicidad declaradas en sus columnas y condición.
 create index messages_sender on public.messages(sender_id);
+-- Índice reports_product: apoya las consultas o unicidad declaradas en sus columnas y condición.
 create index reports_product on public.reports(product_id);
+-- Índice reports_reporter: apoya las consultas o unicidad declaradas en sus columnas y condición.
 create index reports_reporter on public.reports(reporter_id);
+-- Índice reports_queue: apoya las consultas o unicidad declaradas en sus columnas y condición.
 create index reports_queue on public.reports(status, created_at);
+-- Índice moderation_events_product: apoya las consultas o unicidad declaradas en sus columnas y condición.
 create index moderation_events_product on tradenet_private.moderation_events(product_id);
+-- Índice moderation_events_actor: apoya las consultas o unicidad declaradas en sus columnas y condición.
 create index moderation_events_actor on tradenet_private.moderation_events(actor_id);
 
 -- Helpers are outside the exposed API schema and pin an empty search_path.
+-- Consulta confirmación en auth.users; la versión comunitaria también exige cuenta activa, sin confiar en metadatos editables. Implementación interna: revisar SECURITY y search_path antes de reutilizarla.
 create function tradenet_private.is_confirmed_user() returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists(select 1 from auth.users where id = (select auth.uid()) and email_confirmed_at is not null);
 $$;
+-- Consulta la asignación administrativa privada y exige identidad confirmada; el perfil público no concede este permiso. Implementación interna: revisar SECURITY y search_path antes de reutilizarla.
 create function tradenet_private.is_admin() returns boolean
 language sql stable security definer set search_path = '' as $$
   select tradenet_private.is_confirmed_user() and exists(select 1 from tradenet_private.admins where user_id = (select auth.uid()));
 $$;
+-- Comprueba propiedad de una publicación con la identidad del llamador. Implementación interna: revisar SECURITY y search_path antes de reutilizarla.
 create function tradenet_private.owns_product(p_id uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists(select 1 from public.products where id = p_id and seller_id = (select auth.uid()));
 $$;
+-- Centraliza la visibilidad pública y los accesos del propietario/administración; las versiones posteriores consideran suspensión. Implementación interna: revisar SECURITY y search_path antes de reutilizarla.
 create function tradenet_private.can_read_product(p_id uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists(select 1 from public.products where id = p_id and
     ((deleted_at is null and hidden_at is null and status in ('activa', 'vendida'))
      or seller_id = (select auth.uid()) or tradenet_private.is_admin()));
 $$;
+-- Solo permite al comprador o vendedor confirmado leer el hilo; ser administrador no concede acceso a chats ajenos. Implementación interna: revisar SECURITY y search_path antes de reutilizarla.
 create function tradenet_private.can_read_conversation(p_id uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   select tradenet_private.is_confirmed_user() and exists(select 1 from public.conversations
     where id = p_id and (buyer_id = (select auth.uid()) or seller_id = (select auth.uid())));
 $$;
 
+-- Actualiza la marca de versión desde el servidor antes de guardar una modificación. Implementación interna: revisar SECURITY y search_path antes de reutilizarla.
 create function tradenet_private.touch_updated_at() returns trigger
 language plpgsql set search_path = '' as $$ begin new.updated_at = now(); return new; end; $$;
+-- Trigger profiles_touch: aplica la regla en PostgreSQL aunque la operación no pase por React.
 create trigger profiles_touch before update on public.profiles for each row execute function tradenet_private.touch_updated_at();
 
+-- Crea el perfil al registrar una cuenta y copia únicamente el nombre público permitido. Implementación interna: revisar SECURITY y search_path antes de reutilizarla.
 create function tradenet_private.create_profile() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare v_name text;
@@ -155,8 +196,10 @@ begin
   insert into public.profiles(id, display_name) values (new.id, v_name);
   return new;
 end; $$;
+-- Trigger tradenet_create_profile: aplica la regla en PostgreSQL aunque la operación no pase por React.
 create trigger tradenet_create_profile after insert on auth.users for each row execute function tradenet_private.create_profile();
 
+-- Comprueba pertenencia y existencia del archivo antes de vincularlo como avatar. Implementación interna: revisar SECURITY y search_path antes de reutilizarla.
 create function tradenet_private.guard_avatar() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -168,8 +211,10 @@ begin
   end if;
   return new;
 end; $$;
+-- Trigger profiles_guard_avatar: aplica la regla en PostgreSQL aunque la operación no pase por React.
 create trigger profiles_guard_avatar before update of avatar_path on public.profiles for each row execute function tradenet_private.guard_avatar();
 
+-- Protege propietario, moneda, moderación y transiciones de estado; una venta no se reactiva desde el cliente. Implementación interna: revisar SECURITY y search_path antes de reutilizarla.
 create function tradenet_private.guard_product() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -188,8 +233,10 @@ begin
   then raise exception 'Añade al menos una foto antes de publicar' using errcode = '23514'; end if;
   return new;
 end; $$;
+-- Trigger products_guard: aplica la regla en PostgreSQL aunque la operación no pase por React.
 create trigger products_guard before insert or update on public.products for each row execute function tradenet_private.guard_product();
 
+-- Comprueba ruta, existencia, propiedad y cantidad de fotos y conserva la invariante de última imagen de un artículo publicado. Implementación interna: revisar SECURITY y search_path antes de reutilizarla.
 create function tradenet_private.guard_product_image() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare v_product public.products; v_id uuid;
@@ -209,8 +256,10 @@ begin
   then raise exception 'La foto debe pertenecer a esta publicación y existir en Storage' using errcode = '23514'; end if;
   return new;
 end; $$;
+-- Trigger product_images_guard: aplica la regla en PostgreSQL aunque la operación no pase por React.
 create trigger product_images_guard before insert or update or delete on public.product_images for each row execute function tradenet_private.guard_product_image();
 
+-- Bloquea y valida el producto activo; asigna comprador, vendedor y título mínimo en el servidor, sin aceptar participantes del cliente. Implementación interna: revisar SECURITY y search_path antes de reutilizarla.
 create function tradenet_private.prepare_conversation() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare v_product public.products;
@@ -222,11 +271,14 @@ begin
   new.buyer_id := auth.uid(); new.seller_id := v_product.seller_id; new.product_title_snapshot := v_product.title;
   return new;
 end; $$;
+-- Trigger conversations_prepare: aplica la regla en PostgreSQL aunque la operación no pase por React.
 create trigger conversations_prepare before insert on public.conversations for each row execute function tradenet_private.prepare_conversation();
+-- Actualiza la actividad del hilo después de insertar un mensaje para ordenar la bandeja. Implementación interna: revisar SECURITY y search_path antes de reutilizarla.
 create function tradenet_private.message_activity() returns trigger
 language plpgsql security definer set search_path = '' as $$ begin
   update public.conversations set updated_at = now() where id = new.conversation_id; return new;
 end; $$;
+-- Trigger messages_activity: aplica la regla en PostgreSQL aunque la operación no pase por React.
 create trigger messages_activity after insert on public.messages for each row execute function tradenet_private.message_activity();
 
 -- Explicit grants remove Supabase default table/function grants from these new objects only.
@@ -254,45 +306,66 @@ alter table public.favorites enable row level security;
 alter table public.conversations enable row level security;
 alter table public.messages enable row level security;
 alter table public.reports enable row level security;
+-- RLS profiles_read: USING limita filas existentes y WITH CHECK valida el resultado de una escritura.
 create policy profiles_read on public.profiles for select to anon, authenticated using (true);
+-- RLS profiles_update_own: USING limita filas existentes y WITH CHECK valida el resultado de una escritura.
 create policy profiles_update_own on public.profiles for update to authenticated
   using (id = (select auth.uid()) and (select tradenet_private.is_confirmed_user())) with check (id = (select auth.uid()));
+-- RLS categories_read: USING limita filas existentes y WITH CHECK valida el resultado de una escritura.
 create policy categories_read on public.categories for select to anon, authenticated using (true);
+-- RLS cities_read: USING limita filas existentes y WITH CHECK valida el resultado de una escritura.
 create policy cities_read on public.cities for select to anon, authenticated using (true);
+-- RLS products_read: USING limita filas existentes y WITH CHECK valida el resultado de una escritura.
 create policy products_read on public.products for select to anon, authenticated using (
   (status in ('activa','vendida') and hidden_at is null and deleted_at is null)
   or seller_id = (select auth.uid()) or (select tradenet_private.is_admin()));
+-- RLS products_create_own: USING limita filas existentes y WITH CHECK valida el resultado de una escritura.
 create policy products_create_own on public.products for insert to authenticated with check (
   seller_id = (select auth.uid()) and (select tradenet_private.is_confirmed_user()) and status = 'borrador');
+-- RLS products_update_own: USING limita filas existentes y WITH CHECK valida el resultado de una escritura.
 create policy products_update_own on public.products for update to authenticated
   using (seller_id = (select auth.uid()) and deleted_at is null and (select tradenet_private.is_confirmed_user()))
   with check (seller_id = (select auth.uid()));
+-- RLS images_read: USING limita filas existentes y WITH CHECK valida el resultado de una escritura.
 create policy images_read on public.product_images for select to anon, authenticated using (tradenet_private.can_read_product(product_id));
+-- RLS images_insert_own: USING limita filas existentes y WITH CHECK valida el resultado de una escritura.
 create policy images_insert_own on public.product_images for insert to authenticated with check (
   tradenet_private.owns_product(product_id) and (select tradenet_private.is_confirmed_user()));
+-- RLS images_update_own: USING limita filas existentes y WITH CHECK valida el resultado de una escritura.
 create policy images_update_own on public.product_images for update to authenticated using (
   tradenet_private.owns_product(product_id) and (select tradenet_private.is_confirmed_user())) with check (tradenet_private.owns_product(product_id));
+-- RLS images_delete_own: USING limita filas existentes y WITH CHECK valida el resultado de una escritura.
 create policy images_delete_own on public.product_images for delete to authenticated using (
   tradenet_private.owns_product(product_id) and (select tradenet_private.is_confirmed_user()));
+-- RLS favorites_read_own: USING limita filas existentes y WITH CHECK valida el resultado de una escritura.
 create policy favorites_read_own on public.favorites for select to authenticated using (user_id = (select auth.uid()) and (select tradenet_private.is_confirmed_user()));
+-- RLS favorites_insert_own: USING limita filas existentes y WITH CHECK valida el resultado de una escritura.
 create policy favorites_insert_own on public.favorites for insert to authenticated with check (
   user_id = (select auth.uid()) and (select tradenet_private.is_confirmed_user())
   and exists(select 1 from public.products where id = product_id and status = 'activa' and hidden_at is null and deleted_at is null));
+-- RLS favorites_delete_own: USING limita filas existentes y WITH CHECK valida el resultado de una escritura.
 create policy favorites_delete_own on public.favorites for delete to authenticated using (user_id = (select auth.uid()));
+-- RLS conversations_read_participants: USING limita filas existentes y WITH CHECK valida el resultado de una escritura.
 create policy conversations_read_participants on public.conversations for select to authenticated using (
   (buyer_id = (select auth.uid()) or seller_id = (select auth.uid())) and (select tradenet_private.is_confirmed_user()));
+-- RLS conversations_insert_buyer: USING limita filas existentes y WITH CHECK valida el resultado de una escritura.
 create policy conversations_insert_buyer on public.conversations for insert to authenticated with check (
   buyer_id = (select auth.uid()) and buyer_id <> seller_id and (select tradenet_private.is_confirmed_user()));
+-- RLS messages_read_participants: USING limita filas existentes y WITH CHECK valida el resultado de una escritura.
 create policy messages_read_participants on public.messages for select to authenticated using (tradenet_private.can_read_conversation(conversation_id));
+-- RLS messages_insert_participants: USING limita filas existentes y WITH CHECK valida el resultado de una escritura.
 create policy messages_insert_participants on public.messages for insert to authenticated with check (
   sender_id = (select auth.uid()) and tradenet_private.can_read_conversation(conversation_id));
+-- RLS reports_read: USING limita filas existentes y WITH CHECK valida el resultado de una escritura.
 create policy reports_read on public.reports for select to authenticated using (
   (reporter_id = (select auth.uid()) and (select tradenet_private.is_confirmed_user())) or (select tradenet_private.is_admin()));
+-- RLS reports_insert: USING limita filas existentes y WITH CHECK valida el resultado de una escritura.
 create policy reports_insert on public.reports for insert to authenticated with check (
   reporter_id = (select auth.uid()) and (select tradenet_private.is_confirmed_user()) and exists (
     select 1 from public.products where id = product_id and seller_id <> (select auth.uid())
       and status = 'activa' and hidden_at is null and deleted_at is null));
 
+-- Resuelve un reporte con autorización administrativa y motivo; el envoltorio público posterior conserva derechos del invocador. El permiso EXECUTE se fija explícitamente más abajo.
 create function public.moderate_report(p_report_id uuid, p_action text, p_reason text) returns void
 language plpgsql security definer set search_path = '' as $$
 declare v_product_id uuid;
@@ -306,6 +379,7 @@ begin
   if p_action = 'oculto' then update public.products set hidden_at = now(), hidden_reason = btrim(p_reason) where id = v_product_id; end if;
   insert into tradenet_private.moderation_events(product_id, actor_id, action, reason) values(v_product_id, auth.uid(), p_action, btrim(p_reason));
 end; $$;
+-- Restaura visibilidad mediante una acción administrativa validada y registrada. El permiso EXECUTE se fija explícitamente más abajo.
 create function public.restore_product(p_product_id uuid, p_reason text) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -315,6 +389,7 @@ begin
   if not found then raise exception 'No hay una publicación oculta para restaurar' using errcode = '23514'; end if;
   insert into tradenet_private.moderation_events(product_id, actor_id, action, reason) values(p_product_id, auth.uid(), 'restaurado', btrim(p_reason));
 end; $$;
+-- Reordena únicamente las imágenes de la publicación autorizada sin duplicar posiciones ni perder referencias. El permiso EXECUTE se fija explícitamente más abajo.
 create function public.reorder_product_images(p_product_id uuid, p_image_ids uuid[]) returns void
 language plpgsql security invoker set search_path = '' as $$
 declare v_count integer;

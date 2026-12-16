@@ -1,3 +1,8 @@
+/**
+ * src/lib/supabase/storage.ts
+ * Funciones auxiliares de Storage para cargas procesadas y enlaces temporales. Los buckets privados y sus políticas determinan qué archivo puede leerse.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import { getSupabase } from "./client";
 import { uploadProcessedImage } from "./image-upload";
 
@@ -11,6 +16,7 @@ const extensions: Record<string, string> = {
   "image/webp": "webp",
 };
 
+/** Sube una foto a través del flujo de procesamiento autorizado, sin confiar en el tipo declarado por el navegador. */
 export async function uploadProductImage(
   productId: string,
   file: File,
@@ -30,7 +36,12 @@ export async function uploadProductImage(
   const identity = await client.auth.getUser();
   if (identity.error || !identity.data.user)
     throw new Error("Inicia sesión antes de subir una foto.");
-  const path = await uploadProcessedImage(client,"product-images",file,productId);
+  const path = await uploadProcessedImage(
+    client,
+    "product-images",
+    file,
+    productId,
+  );
   const image = await client
     .from("product_images")
     .insert({ product_id: productId, storage_path: path, position })
@@ -49,6 +60,7 @@ export async function uploadProductImage(
   return image.data;
 }
 
+/** Genera la URL de lectura temporal para el archivo y bucket solicitados bajo sus políticas. */
 export async function createAssetUrl(
   bucket: (typeof storageBuckets)[keyof typeof storageBuckets],
   path: string,

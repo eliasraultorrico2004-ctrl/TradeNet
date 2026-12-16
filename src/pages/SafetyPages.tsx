@@ -1,3 +1,8 @@
+/**
+ * src/pages/SafetyPages.tsx
+ * Pantallas reales de bloqueos y moderación. Cargan reportes paginados, muestran evidencia y coordinan decisiones administrativas con motivo y auditoría.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import { useState } from "react";
 import { useSocialQuery } from "../app/useSocial";
 import { safetyService } from "../app/useSafety";
@@ -19,15 +24,17 @@ const labels: Record<string, string> = {
   restore_account: "Restauración de cuenta",
   grant_admin: "Asignación de moderación",
 };
+/** Convierte la evidencia de un reporte en texto para revisión, sin interpretar HTML aportado por usuarios. */
 function evidenceText(value: Json) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return "Contenido no disponible";
   }
-  return [value.title, value.description, value.body].filter((x) =>
-    typeof x === "string"
-  ).join("\n\n");
+  return [value.title, value.description, value.body]
+    .filter((x) => typeof x === "string")
+    .join("\n\n");
 }
 
+/** Carga y administra la lista privada de usuarios bloqueados. */
 export function BlocksPage() {
   const blocks = useSocialQuery("blocks", () => safetyService().blocks());
   const usage = useSocialQuery("image-usage", () => safetyService().usage());
@@ -42,8 +49,9 @@ export function BlocksPage() {
       {usage.data && (
         <p>
           {usage.data.files}/{usage.data.max_files} archivos ·{" "}
-          {(usage.data.bytes / 1048576).toFixed(1)}/{usage.data.max_bytes /
-            1048576} MB utilizados. Incluye fotos aún no vinculadas.
+          {(usage.data.bytes / 1048576).toFixed(1)}/
+          {usage.data.max_bytes / 1048576} MB utilizados. Incluye fotos aún no
+          vinculadas.
         </p>
       )}
       <h2>Usuarios bloqueados</h2>
@@ -58,6 +66,7 @@ export function BlocksPage() {
     </>
   );
 }
+/** Verifica el estado administrativo del servidor antes de mostrar el panel de moderación. */
 export function SafetyAdminPage() {
   const status = useSocialQuery("admin-status", () => safetyService().status());
   if (status.loading || status.error) {
@@ -77,6 +86,7 @@ export function SafetyAdminPage() {
   return <AdminPanel />;
 }
 type Action = { title: string; run: (reason: string) => Promise<void> };
+/** Carga reportes y resumen y solicita acciones con motivo y resultado recuperable. */
 function AdminPanel() {
   const [page, setPage] = useState(1);
   const [filter, setFilter] = useState("pending");
@@ -84,14 +94,13 @@ function AdminPanel() {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const reports = useSocialQuery(
-    `reports:${filter}:${page}`,
-    () => safetyService().reports(page, filter),
+  const reports = useSocialQuery(`reports:${filter}:${page}`, () =>
+    safetyService().reports(page, filter),
   );
-  const overview = useSocialQuery(
-    "safety-overview",
-    () => safetyService().overview(),
+  const overview = useSocialQuery("safety-overview", () =>
+    safetyService().overview(),
   );
+  /** Selecciona el objetivo y acción del diálogo de moderación antes de enviarlos al servidor. */
   const choose = (value: Action) => {
     setReason("");
     setError("");
@@ -104,7 +113,8 @@ function AdminPanel() {
         description="Revisa contenido reportado y administra restricciones con motivos registrados."
       />
       <label className="field moderation-filter">
-        Estado<select
+        Estado
+        <select
           value={filter}
           onChange={(e) => {
             setFilter(e.target.value);
@@ -120,9 +130,7 @@ function AdminPanel() {
       </label>
       <ResourceState {...reports} />
       {reports.data?.items.length === 0 && (
-        <p>
-          No hay reportes en esta vista.
-        </p>
+        <p>No hay reportes en esta vista.</p>
       )}
       {reports.data?.items.map((r) => (
         <article className="panel safety-report" key={r.id}>
@@ -146,9 +154,11 @@ function AdminPanel() {
                 onClick={() =>
                   choose({
                     title: "Descartar reporte",
+                    /** Ejecuta la acción administrativa seleccionada mediante el servicio y propaga el resultado al diálogo que la controla. */
                     run: (reason) =>
                       safetyService().resolve(r.id, "dismissed", reason),
-                  })}
+                  })
+                }
               >
                 Descartar
               </button>
@@ -158,9 +168,11 @@ function AdminPanel() {
                   onClick={() =>
                     choose({
                       title: "Ocultar publicación",
+                      /** Ejecuta la acción administrativa seleccionada mediante el servicio y propaga el resultado al diálogo que la controla. */
                       run: (reason) =>
                         safetyService().resolve(r.id, "hidden", reason),
-                    })}
+                    })
+                  }
                 >
                   Ocultar publicación
                 </button>
@@ -170,9 +182,11 @@ function AdminPanel() {
                 onClick={() =>
                   choose({
                     title: "Suspender cuenta",
+                    /** Ejecuta la acción administrativa seleccionada mediante el servicio y propaga el resultado al diálogo que la controla. */
                     run: (reason) =>
                       safetyService().resolve(r.id, "suspended", reason),
-                  })}
+                  })
+                }
               >
                 Suspender cuenta
               </button>
@@ -197,9 +211,11 @@ function AdminPanel() {
             onClick={() =>
               choose({
                 title: "Restaurar cuenta",
+                /** Ejecuta la acción administrativa seleccionada mediante el servicio y propaga el resultado al diálogo que la controla. */
                 run: (reason) =>
                   safetyService().restrict(row.user_id, false, reason),
-              })}
+              })
+            }
           >
             Restaurar cuenta
           </button>
@@ -218,9 +234,10 @@ function AdminPanel() {
             onClick={() =>
               choose({
                 title: "Restaurar publicación",
-                run: (reason) =>
-                  safetyService().restore(row.id, reason),
-              })}
+                /** Ejecuta la acción administrativa seleccionada mediante el servicio y propaga el resultado al diálogo que la controla. */
+                run: (reason) => safetyService().restore(row.id, reason),
+              })
+            }
           >
             Restaurar publicación
           </button>
@@ -262,7 +279,8 @@ function AdminPanel() {
             }}
           >
             <label>
-              Motivo de la decisión<textarea
+              Motivo de la decisión
+              <textarea
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 required

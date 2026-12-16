@@ -1,3 +1,8 @@
+/**
+ * src/pages/FavoritesPage.tsx
+ * Favoritos privados con páginas de 20. Conserva registros de productos retirados como entradas genéricas que se pueden quitar sin revelar su contenido.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import { useState } from "react";
 import { Link } from "react-router";
 import { useAuth } from "../app/useAuth";
@@ -6,6 +11,7 @@ import { ListingGrid, Pagination, ResourceState } from "../components/Listing";
 import { FavoriteControl } from "../components/Social";
 import { EmptyState, PageHeading } from "../components/Ui";
 
+/** Muestra favoritos paginados y permite quitar también entradas de productos retirados. */
 export function FavoritesPage() {
   const { session } = useAuth();
   const [page, setPage] = useState(1);

@@ -1,3 +1,8 @@
+/**
+ * src/app/App.tsx
+ * Mapa de rutas y títulos del documento. AuthProvider envuelve toda la aplicación; RequireAuth y AccountLayout delimitan las pantallas privadas.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import { useEffect } from "react";
 import { Route, Routes, useLocation, matchPath } from "react-router";
 import { AuthProvider } from "./AuthProvider";
@@ -16,11 +21,30 @@ import { MessagesPage } from "../pages/MessagesPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
 import { BlocksPage, SafetyAdminPage } from "../pages/SafetyPages";
 
+/** Resuelve la ruta activa, actualiza el título del documento y monta los proveedores y límites de acceso. */
 export function App() {
   const { pathname } = useLocation();
   const pages = [
-    {path:"/seguridad",title:"Seguridad",element:<RequireAuth><AccountLayout><BlocksPage/></AccountLayout></RequireAuth>},
-    {path:"/admin/reportes",title:"Moderación",element:<RequireAuth><SafetyAdminPage/></RequireAuth>},
+    {
+      path: "/seguridad",
+      title: "Seguridad",
+      element: (
+        <RequireAuth>
+          <AccountLayout>
+            <BlocksPage />
+          </AccountLayout>
+        </RequireAuth>
+      ),
+    },
+    {
+      path: "/admin/reportes",
+      title: "Moderación",
+      element: (
+        <RequireAuth>
+          <SafetyAdminPage />
+        </RequireAuth>
+      ),
+    },
     {
       path: "/confirmar-correo",
       title: "Confirmar correo",

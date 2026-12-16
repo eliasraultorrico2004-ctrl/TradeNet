@@ -1,3 +1,8 @@
+/**
+ * src/components/RequireAuth.tsx
+ * Barrera de navegación privada. Espera sesión, correo confirmado y estado de suspensión; los permisos efectivos siguen siendo RLS y las funciones del servidor.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import type { ReactNode } from "react";
 import { Link, Navigate, useLocation } from "react-router";
 import { useAuth } from "../app/useAuth";
@@ -5,6 +10,7 @@ import { Notice } from "./Ui";
 import { useSocialQuery } from "../app/useSocial";
 import { safetyService } from "../app/useSafety";
 
+/** Espera a restaurar la sesión, exige correo confirmado y conserva el destino interno antes de redirigir al ingreso. */
 export function RequireAuth({ children }: { children: ReactNode }) {
   const auth = useAuth();
   const { pathname } = useLocation();
@@ -48,6 +54,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   }
   return <ActiveAccount>{children}</ActiveAccount>;
 }
+/** Comprueba suspensión mediante el servidor antes de mostrar funciones privadas; falla de forma recuperable si no hay respuesta. */
 function ActiveAccount({ children }: { children: ReactNode }) {
   const status = useSocialQuery(
     "account-status",

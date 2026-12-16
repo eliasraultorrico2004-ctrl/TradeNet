@@ -1,7 +1,13 @@
+/**
+ * scripts/helpers/test-image.mjs
+ * Generación de una imagen PNG sintética con compresión y CRC. Evita usar fotografías personales o descargar recursos para las pruebas de carga.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 // Small synthetic PNG for upload/UI tests; no external or personal photos.
 import { deflateSync } from "node:zlib";
 const width = 480,
   height = 360;
+/** Calcula la suma CRC que exige cada bloque PNG de la imagen sintética. */
 function crc32(bytes) {
   let value = 0xffffffff;
   for (const byte of bytes) {
@@ -11,6 +17,7 @@ function crc32(bytes) {
   }
   return (value ^ 0xffffffff) >>> 0;
 }
+/** Construye un bloque PNG con longitud, tipo, datos y CRC del contenido. */
 function chunk(type, data) {
   const label = Buffer.from(type);
   const length = Buffer.alloc(4);

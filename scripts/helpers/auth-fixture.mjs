@@ -1,9 +1,15 @@
+/**
+ * scripts/helpers/auth-fixture.mjs
+ * Contrato HTTP simulado de Auth, perfiles y avatares. Usa identidades sintéticas y tokens locales que no tienen validez en Supabase.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 // Isolated HTTP-contract fixture. Never imported by src/ or connected to remote Supabase.
 export const fixtureOrigin = "http://127.0.0.1:54322";
 export const fixtureKey = "sb_publishable_local_auth_tests";
 export const firstUserId = "11111111-1111-4111-8111-111111111111";
 export const secondUserId = "22222222-2222-4222-8222-222222222222";
 
+/** Crea usuarios y transporte HTTP sintéticos que implementan el contrato mínimo del SDK de Auth. */
 export function createAuthFixture() {
   const now = new Date().toISOString();
   const users = new Map([
@@ -57,8 +63,10 @@ export function createAuthFixture() {
     profileRead: false,
     logout: false,
   };
+  /** Crea un JWT sintético solo para el transporte local; no es una credencial aceptada por Supabase. */
   const token = (id) =>
     `${Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url")}.${Buffer.from(JSON.stringify({ sub: id, aud: "authenticated", role: "authenticated", exp: Math.floor(Date.now() / 1000) + 3600 })).toString("base64url")}.local_test_signature`;
+  /** Construye una respuesta de sesión del fixture con el usuario y expiración sintéticos. */
   const session = (id = firstUserId) => ({
     access_token: token(id),
     refresh_token: `fixture-refresh-${id}`,
@@ -67,6 +75,7 @@ export function createAuthFixture() {
     expires_at: Math.floor(Date.now() / 1000) + 3600,
     user: users.get(id),
   });
+  /** Serializa una respuesta HTTP del fixture con estado y cabeceras que espera el SDK real. */
   const reply = (data, status = 200) =>
     new Response(data === undefined ? null : JSON.stringify(data), {
       status,
@@ -75,8 +84,10 @@ export function createAuthFixture() {
         "x-supabase-api-version": "2024-01-01",
       },
     });
+  /** Devuelve una respuesta HTTP 403 del transporte simulado para ejercitar el manejo de permisos. */
   const denied = () =>
     reply({ code: "42501", message: "denied by fixture" }, 403);
+  /** Lee el sub del token de prueba para seleccionar al usuario del fixture; no se utiliza en producción. */
   function getIdentity(headers) {
     const jwt = headers.get("authorization")?.replace(/^Bearer /i, "");
     try {
@@ -86,6 +97,7 @@ export function createAuthFixture() {
       return null;
     }
   }
+  /** Responde al contrato HTTP del SDK con mapas y permisos simulados; la seguridad efectiva se verifica además en SQL. */
   async function fetchFixture(input, options = {}) {
     const url = new URL(
       typeof input === "string" || input instanceof URL ? input : input.url,
@@ -103,13 +115,19 @@ export function createAuthFixture() {
     requests.push({ url, method, body, headers });
     const id = getIdentity(headers);
     const user = users.get(id);
-    if (url.pathname === "/rest/v1/rpc/account_safety_status") return reply({suspended:false,admin:false});
+    if (url.pathname === "/rest/v1/rpc/account_safety_status")
+      return reply({ suspended: false, admin: false });
     if (url.pathname === "/rest/v1/rpc/contact_status") return reply(true);
     if (url.pathname === "/rest/v1/user_blocks") return reply([]);
-    if (url.pathname === "/functions/v1/process-image" && body instanceof FormData && body.get("bucket")==="avatars") {
-      if(failure.upload || !user?.email_confirmed_at) return denied();
-      const path=`${id}/${crypto.randomUUID()}.webp`;
-      files.add(path); return reply({path,bytes:100,contentType:"image/webp"});
+    if (
+      url.pathname === "/functions/v1/process-image" &&
+      body instanceof FormData &&
+      body.get("bucket") === "avatars"
+    ) {
+      if (failure.upload || !user?.email_confirmed_at) return denied();
+      const path = `${id}/${crypto.randomUUID()}.webp`;
+      files.add(path);
+      return reply({ path, bytes: 100, contentType: "image/webp" });
     }
     if (url.pathname === "/auth/v1/signup") {
       return reply({

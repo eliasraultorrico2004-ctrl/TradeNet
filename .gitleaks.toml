@@ -1,3 +1,6 @@
+# Detección de secretos del repositorio y del frontend compilado.
+# Las exclusiones son específicas: no convierten cualquier clave o contraseña en pública.
+# scripts/test-secret-scanner.mjs comprueba que estas reglas rechacen ejemplos privados.
 title = "TradeNet secret scanning"
 
 [extend]

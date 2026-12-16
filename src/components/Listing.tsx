@@ -1,3 +1,8 @@
+/**
+ * src/components/Listing.tsx
+ * Presentación del catálogo real: foto con recuperación, tarjetas, carga/error/vacío y paginación. Recibe datos; no inventa productos ni aplica autorización.
+ * Lectura del proyecto y recorridos: docs/guia-codigo/README.md.
+ */
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import type { Listing } from "../lib/supabase/products";
@@ -10,6 +15,7 @@ import { useAuth } from "../app/useAuth";
 import { useFavoriteSet } from "../app/useSocial";
 import { FavoriteControl } from "./Social";
 
+/** Muestra la foto o una alternativa recuperable si el enlace falla; reinicia el estado cuando cambia la URL. */
 export function ListingImage({
   src,
   title,
@@ -53,6 +59,7 @@ export function ListingImage({
   );
 }
 
+/** Renderiza productos reales, consulta favoritos por lote y obtiene enlaces temporales para sus portadas. */
 export function ListingGrid({ products }: { products: Listing[] }) {
   const { session } = useAuth();
   const favorites = useFavoriteSet(products.map((product) => product.id));
@@ -75,6 +82,7 @@ export function ListingGrid({ products }: { products: Listing[] }) {
               <ListingImage
                 src={urls[sortedImages(product)[0]?.storage_path]}
                 title={product.title}
+                retry={reload}
               />
             </Link>
             <span className="condition-tag">{product.condition}</span>
@@ -95,6 +103,10 @@ export function ListingGrid({ products }: { products: Listing[] }) {
               <Icon name="pin" size={13} />
               {product.cities?.name ?? "Bolivia"}
             </p>
+            <p className="listing-seller">
+              <Icon name="user" size={14} />
+              {product.profiles?.display_name ?? "Vendedor de TradeNet"}
+            </p>
           </div>
         </article>
       ))}
@@ -106,17 +118,11 @@ export function ListingGrid({ products }: { products: Listing[] }) {
           </button>
         </Notice>
       )}
-      <button
-        type="button"
-        className="subtle-button image-refresh"
-        onClick={reload}
-      >
-        Actualizar fotos
-      </button>
     </div>
   );
 }
 
+/** Presenta carga o error con reintento. No convierte un fallo de conexión en un catálogo vacío. */
 export function ResourceState({
   loading,
   error,
@@ -154,20 +160,33 @@ export function ResourceState({
   return null;
 }
 
-export function CatalogEmpty() {
+/** Distingue una búsqueda sin coincidencias de un catálogo sin publicaciones y ofrece una salida pertinente. */
+export function CatalogEmpty({ filtered = false }: { filtered?: boolean }) {
   return (
     <EmptyState
-      title="Aquí empieza el próximo hallazgo"
-      description="Todavía no hay productos que coincidan con esta búsqueda. Prueba otros filtros o publica el primero."
+      title={
+        filtered
+          ? "No encontramos productos con esos filtros"
+          : "Aquí empieza el próximo hallazgo"
+      }
+      description={
+        filtered
+          ? "Prueba otras palabras o amplía la ciudad, el precio y la categoría para encontrar más opciones."
+          : "Todavía no hay publicaciones disponibles. Dale una nueva oportunidad a algo que ya no usas."
+      }
       action={
-        <Link className="button button-dark" to="/publicar">
-          Publicar un producto
+        <Link
+          className="button button-dark"
+          to={filtered ? "/explorar" : "/publicar"}
+        >
+          {filtered ? "Limpiar filtros" : "Publicar un producto"}
         </Link>
       }
     />
   );
 }
 
+/** Calcula el número de páginas de 20 registros y deshabilita avances fuera del rango disponible. */
 export function Pagination({
   page,
   count,
